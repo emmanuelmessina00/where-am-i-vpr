@@ -10,6 +10,7 @@ from torch.utils.data import DataLoader
 
 from datasets.train_dataset import PlaceDataset, group_gsv_images
 from datasets.transforms import make_transform
+from datasets.test_dataset import PathDataset
 from evaluation import validation_recall
 from models import ResNetDescriptor
 from utils import contrastive_loss, save_checkpoint
@@ -34,6 +35,61 @@ def _write_history(path, data):
     temporary_path.replace(path)
 
 
+def _model_kwargs(args):
+    return {
+        "aggregation": args.aggregation,
+        "backbone_training": args.backbone_training,
+        "backbone_name": "resnet18",
+        "gem_p": args.gem_p,
+        "netvlad_clusters": args.netvlad_clusters,
+        "salad_clusters": args.salad_clusters,
+        "salad_cluster_dim": args.salad_cluster_dim,
+        "salad_token_dim": args.salad_token_dim,
+        "salad_dropout": args.salad_dropout,
+    }
+
+
+def _initialize_netvlad(model, places, training_ids, device, args):
+    if model.aggregation != "netvlad" or model.aggregation_initialized:
+        return
+    paths = [path for place_id in training_ids for path in places[place_id]]
+    rng = random.Random(args.seed)
+    rng.shuffle(paths)
+    paths = paths[: min(args.netvlad_init_images, len(paths))]
+    loader = DataLoader(
+        PathDataset(paths, make_transform()),
+        batch_size=args.eval_batch_size,
+        shuffle=False,
+        num_workers=args.num_workers,
+        pin_memory=device.type == "cuda",
+    )
+    local_batches = []
+    max_local_features = 50000
+    collected = 0
+    model.eval()
+    with torch.inference_mode():
+        for images, _ in loader:
+            features = model.extract_features(
+                images.to(device, non_blocking=True)
+            )
+            local = features.permute(0, 2, 3, 1).reshape(-1, features.shape[1])
+            remaining = max_local_features - collected
+            if local.shape[0] > remaining:
+                indices = torch.randperm(local.shape[0], device=local.device)[:remaining]
+                local = local[indices]
+            local_batches.append(local.cpu())
+            collected += local.shape[0]
+            if collected >= max_local_features:
+                break
+    if not local_batches:
+        raise RuntimeError("No features were produced for NetVLAD initialization.")
+    model.initialize_aggregation(torch.cat(local_batches), seed=args.seed)
+    print(
+        f"Initialized {args.netvlad_clusters} NetVLAD clusters from "
+        f"{collected} local training features."
+    )
+
+
 def train(args, device):
     places = group_gsv_images(args.train_dir, args.min_images_per_place)
     all_ids = sorted(places)
@@ -51,6 +107,8 @@ def train(args, device):
         separators=(",", ":"),
     )
     args.training_split_hash = hashlib.sha256(split_payload.encode()).hexdigest()
+    args.training_place_ids = training_ids
+    args.validation_place_ids = validation_ids
 
     too_small_train = [
         place_id
@@ -92,17 +150,9 @@ def train(args, device):
     )
 
     model = ResNetDescriptor(
-        "gem",
         pretrained=args.resume is None,
-        backbone_training=args.backbone_training,
-        backbone_name=args.backbone,
+        **_model_kwargs(args),
     ).to(device)
-    optimizer = torch.optim.SGD(
-        (parameter for parameter in model.parameters() if parameter.requires_grad),
-        lr=args.learning_rate,
-        momentum=0.9,
-        weight_decay=args.weight_decay,
-    )
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     start_epoch, best_recall = 1, -1.0
     checkpoint = None
@@ -110,8 +160,12 @@ def train(args, device):
         checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
         if checkpoint.get("backbone_training") != args.backbone_training:
             raise ValueError("Resume checkpoint backbone mode does not match --backbone-training.")
-        if checkpoint.get("backbone", "resnet50") != args.backbone:
+        if checkpoint.get("backbone", "resnet18") != args.backbone:
             raise ValueError("Resume checkpoint architecture does not match --backbone.")
+        if checkpoint.get("aggregation", "gem") != args.aggregation:
+            raise ValueError(
+                "Resume checkpoint aggregation does not match --aggregation."
+            )
         if checkpoint.get("similarity_margin") != args.similarity_margin:
             raise ValueError("Resume checkpoint similarity margin does not match --similarity-margin.")
         saved_config = checkpoint.get("training_config")
@@ -120,6 +174,14 @@ def train(args, device):
                 "batch_size": args.batch_size,
                 "images_per_place": args.images_per_place,
                 "min_images_per_place": args.min_images_per_place,
+                "aggregation": args.aggregation,
+                "gem_p": args.gem_p,
+                "netvlad_clusters": args.netvlad_clusters,
+                "netvlad_init_images": args.netvlad_init_images,
+                "salad_clusters": args.salad_clusters,
+                "salad_cluster_dim": args.salad_cluster_dim,
+                "salad_token_dim": args.salad_token_dim,
+                "salad_dropout": args.salad_dropout,
                 "val_fraction": args.val_fraction,
                 "steps_per_epoch": args.steps_per_epoch,
                 "learning_rate": args.learning_rate,
@@ -142,15 +204,38 @@ def train(args, device):
                 "Resume checkpoint was created with a different GSV-XS place split."
             )
         model.load_state_dict(checkpoint["model_state_dict"])
-        optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
         if "scaler_state_dict" in checkpoint:
             scaler.load_state_dict(checkpoint["scaler_state_dict"])
         start_epoch = checkpoint["epoch"] + 1
         best_recall = checkpoint["best_validation_recall_at_1"]
         _restore_rng_state(checkpoint)
         print(f"Resuming at epoch {start_epoch} from {args.resume}")
+    else:
+        _initialize_netvlad(model, places, training_ids, device, args)
+
+    optimizer = torch.optim.SGD(
+        (parameter for parameter in model.parameters() if parameter.requires_grad),
+        lr=args.learning_rate,
+        momentum=0.9,
+        weight_decay=args.weight_decay,
+    )
+    if checkpoint is not None:
+        optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    _write_history(
+        args.output_dir / "split.json",
+        {
+            "seed": args.seed,
+            "hash": args.training_split_hash,
+            "training_places": len(training_ids),
+            "validation_places": len(validation_ids),
+            "training_fraction": len(training_ids) / len(all_ids),
+            "validation_fraction": len(validation_ids) / len(all_ids),
+            "training_place_ids": training_ids,
+            "validation_place_ids": validation_ids,
+        },
+    )
     history_path = args.output_dir / "training_history.json"
     previous_history = (
         json.loads(history_path.read_text())
@@ -231,6 +316,8 @@ def train(args, device):
             {
                 "backbone_training": args.backbone_training,
                 "backbone": args.backbone,
+                "aggregation": args.aggregation,
+                "aggregation_config": model.aggregation_config,
                 "similarity_margin": args.similarity_margin,
                 "training_args": {
                     "epochs": args.epochs,
@@ -240,6 +327,8 @@ def train(args, device):
                     "learning_rate": args.learning_rate,
                     "weight_decay": args.weight_decay,
                     "seed": args.seed,
+                    "backbone_training": args.backbone_training,
+                    "aggregation": args.aggregation,
                 },
                 "history": history,
                 "best_epoch": best_epoch,

@@ -24,9 +24,30 @@ def _validate_args(args):
         raise ValueError("--positive-dist-threshold must be non-negative.")
     if args.learning_rate <= 0 or args.weight_decay < 0:
         raise ValueError("Learning rate must be positive and weight decay non-negative.")
+    if args.gem_p <= 0:
+        raise ValueError("GeM p must be positive.")
+    if args.netvlad_clusters < 1 or args.netvlad_init_images < 1:
+        raise ValueError("NetVLAD cluster and initialization counts must be positive.")
+    if min(
+        args.salad_clusters,
+        args.salad_cluster_dim,
+        args.salad_token_dim,
+    ) < 1:
+        raise ValueError("SALAD dimensions must be positive.")
+    if not 0 <= args.salad_dropout < 1:
+        raise ValueError("SALAD dropout must be in [0, 1).")
+    if args.salad_clusters >= 196:
+        raise ValueError(
+            "SALAD requires fewer clusters than the 196 conv4 spatial features."
+        )
+    if args.mode == "train" and args.aggregation == "avg" and args.backbone_training == "frozen":
+        raise ValueError(
+            "Frozen GAP has no trainable parameters; use it only as the "
+            "pretrained evaluation baseline."
+        )
     if args.mode == "train" and not 0 < args.val_fraction < 1:
         raise ValueError("--val-fraction must be between zero and one.")
-    if args.mode == "train" and args.checkpoint is not None:
+    if args.mode == "train" and args.checkpoint:
         raise ValueError("--checkpoint is for evaluation; use --resume when training.")
     if args.mode == "evaluate" and args.resume is not None:
         raise ValueError("--resume is only valid with --mode train.")
@@ -49,36 +70,51 @@ def main(argv=None):
         train(args, device)
         return
 
-    checkpoint = (
-        torch.load(args.checkpoint, map_location=device, weights_only=False)
-        if args.checkpoint
-        else None
-    )
-    backbone_name = checkpoint.get("backbone", args.backbone) if checkpoint else args.backbone
     models_to_evaluate = [
         (
-            f"ImageNet {backbone_name} + GAP",
+            "ImageNet ResNet18 + GAP",
             ResNetDescriptor(
                 "avg",
                 pretrained=True,
                 backbone_training="frozen",
-                backbone_name=backbone_name,
+                backbone_name="resnet18",
             ).to(device),
         )
     ]
-    if checkpoint is not None:
+    for checkpoint_path in args.checkpoint:
+        checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
         if "backbone_training" not in checkpoint or "model_state_dict" not in checkpoint:
             raise ValueError("The checkpoint is missing model or backbone metadata.")
+        if checkpoint.get("backbone", "resnet18") != "resnet18":
+            raise ValueError(
+                f"{checkpoint_path} uses unsupported backbone "
+                f"{checkpoint.get('backbone')}; ResNet18 is required."
+            )
+        aggregation = checkpoint.get("aggregation", "gem")
+        saved_aggregation_config = checkpoint.get("aggregation_config", {})
         tuned = ResNetDescriptor(
-            "gem",
+            aggregation,
             backbone_training=checkpoint["backbone_training"],
-            backbone_name=backbone_name,
+            backbone_name="resnet18",
+            gem_p=saved_aggregation_config.get("gem_p", 3.0),
+            netvlad_clusters=saved_aggregation_config.get(
+                "netvlad_clusters", 64
+            ),
+            salad_clusters=saved_aggregation_config.get("salad_clusters", 64),
+            salad_cluster_dim=saved_aggregation_config.get(
+                "salad_cluster_dim", 128
+            ),
+            salad_token_dim=saved_aggregation_config.get(
+                "salad_token_dim", 256
+            ),
+            salad_dropout=saved_aggregation_config.get("salad_dropout", 0.3),
         ).to(device)
         tuned.load_state_dict(checkpoint["model_state_dict"])
+        checkpoint_label = checkpoint_path.parent.name + "/" + checkpoint_path.name
         models_to_evaluate.append(
             (
-                f"GSV-XS {backbone_name} + GeM "
-                f"({checkpoint['backbone_training']} backbone)",
+                f"GSV-XS ResNet18 + {aggregation.upper()} "
+                f"({checkpoint['backbone_training']} backbone, {checkpoint_label})",
                 tuned,
             )
         )
@@ -87,12 +123,43 @@ def main(argv=None):
     all_results = {}
     for model_name, model in models_to_evaluate:
         print(f"\nEvaluating {model_name}")
-        all_results[model_name] = evaluate_benchmarks(
-            model, args.data_root, device, args
-        )
+        all_results[model_name] = {
+            "metadata": {
+                "backbone": model.backbone_name,
+                "aggregation": model.aggregation,
+                "backbone_training": model.backbone_training,
+                "output_dimensionality": model.output_dim,
+                "aggregation_config": model.aggregation_config,
+                "positive_distance_threshold_m": args.positive_dist_threshold,
+            },
+            "benchmarks": evaluate_benchmarks(model, args.data_root, device, args),
+        }
     result_path = args.output_dir / "results.json"
     _write_results(result_path, all_results)
+    markdown_path = args.output_dir / "results.md"
+    _write_markdown_results(markdown_path, all_results)
     print(f"Saved metrics to {result_path}")
+    print(f"Saved report table to {markdown_path}")
+
+
+def _write_markdown_results(path, results):
+    lines = [
+        "# Visual Place Recognition results",
+        "",
+        "| Model | Aggregation | Dim. | Dataset | Subset | R@1 | R@5 | R@10 |",
+        "|---|---:|---:|---|---|---:|---:|---:|",
+    ]
+    for model_name, result in results.items():
+        metadata = result["metadata"]
+        for dataset_name, subsets in result["benchmarks"].items():
+            for subset_name, metrics in subsets.items():
+                lines.append(
+                    f"| {model_name} | {metadata['aggregation'].upper()} | "
+                    f"{metadata['output_dimensionality']} | {dataset_name} | "
+                    f"{subset_name} | {metrics['R@1']:.2f} | "
+                    f"{metrics['R@5']:.2f} | {metrics['R@10']:.2f} |"
+                )
+    path.write_text("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

@@ -10,15 +10,27 @@ def parse_args(argv=None):
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("--mode", choices=("evaluate", "train"), required=True)
-    parser.add_argument("--backbone", choices=("resnet18", "resnet50"), default="resnet50")
+    parser.add_argument("--backbone", choices=("resnet18",), default="resnet18")
+    parser.add_argument(
+        "--aggregation",
+        choices=("avg", "gem", "netvlad", "salad"),
+        default="gem",
+        help="descriptor aggregation strategy",
+    )
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
-    parser.add_argument("--checkpoint", type=Path, help="trained checkpoint to evaluate")
+    parser.add_argument(
+        "--checkpoint",
+        type=Path,
+        action="append",
+        default=[],
+        help="trained checkpoint to evaluate; may be supplied more than once",
+    )
     parser.add_argument("--resume", type=Path, help="checkpoint to resume training from")
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("artifacts/resnet50_gem"),
+        default=Path("artifacts/resnet18_gem"),
     )
     parser.add_argument("--positive-dist-threshold", type=float, default=25.0)
     parser.add_argument("--eval-batch-size", type=int, default=64)
@@ -33,10 +45,22 @@ def parse_args(argv=None):
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument(
         "--backbone-training",
-        choices=("frozen", "full"),
+        choices=("frozen", "full", "conv4"),
         default="full",
-        help="freeze the backbone or fine-tune all its parameters",
+        help="freeze all layers, train all layers, or train only conv4",
     )
+    parser.add_argument("--gem-p", type=float, default=3.0)
+    parser.add_argument("--netvlad-clusters", type=int, default=64)
+    parser.add_argument(
+        "--netvlad-init-images",
+        type=int,
+        default=256,
+        help="number of training images sampled for NetVLAD k-means initialization",
+    )
+    parser.add_argument("--salad-clusters", type=int, default=64)
+    parser.add_argument("--salad-cluster-dim", type=int, default=128)
+    parser.add_argument("--salad-token-dim", type=int, default=256)
+    parser.add_argument("--salad-dropout", type=float, default=0.3)
     parser.add_argument(
         "--similarity-margin",
         type=float,

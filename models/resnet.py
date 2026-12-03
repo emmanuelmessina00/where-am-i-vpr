@@ -1,66 +1,117 @@
-"""ResNet descriptor scaffold with GeM or average pooling."""
+"""ResNet18 descriptor model with VPR aggregation layers."""
+
+from collections import OrderedDict
 
 import torch
 import torch.nn.functional as F
+from torch import nn
 from torchvision import models
 
+from models.aggregators import GeM, NetVLAD, SALAD
 
-class ResNetDescriptor(torch.nn.Module):
+
+class ResNetDescriptor(nn.Module):
     def __init__(
         self,
         aggregation="gem",
         pretrained=False,
         backbone_training="full",
-        backbone_name="resnet50",
+        backbone_name="resnet18",
+        gem_p=3.0,
+        netvlad_clusters=64,
+        salad_clusters=64,
+        salad_cluster_dim=128,
+        salad_token_dim=256,
+        salad_dropout=0.3,
     ):
         super().__init__()
-        if backbone_training not in {"frozen", "full"}:
+        if backbone_name != "resnet18":
+            raise ValueError(f"Unsupported backbone: {backbone_name}")
+        if backbone_training not in {"frozen", "full", "conv4"}:
             raise ValueError(f"Unsupported backbone training mode: {backbone_training}")
-        if aggregation not in {"gem", "avg"}:
+        if aggregation not in {"gem", "avg", "netvlad", "salad"}:
             raise ValueError(f"Unsupported aggregation: {aggregation}")
 
-        if backbone_name == "resnet50":
-            weights = models.ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
-            resnet = models.resnet50(weights=weights)
-            self.output_dim = 1024
-        elif backbone_name == "resnet18":
-            weights = models.ResNet18_Weights.DEFAULT if pretrained else None
-            resnet = models.resnet18(weights=weights)
-            self.output_dim = 256
-        else:
-            raise ValueError(f"Unsupported backbone: {backbone_name}")
-
+        weights = models.ResNet18_Weights.DEFAULT if pretrained else None
+        resnet = models.resnet18(weights=weights)
+        self.backbone = nn.Sequential(
+            OrderedDict(
+                (
+                    ("conv1", resnet.conv1),
+                    ("bn1", resnet.bn1),
+                    ("relu", resnet.relu),
+                    ("maxpool", resnet.maxpool),
+                    ("conv2", resnet.layer1),
+                    ("conv3", resnet.layer2),
+                    ("conv4", resnet.layer3),
+                )
+            )
+        )
+        self.feature_dim = 256
         self.backbone_training = backbone_training
-        self.backbone_name = backbone_name
-        self.backbone = resnet
+        self.backbone_name = "resnet18"
         self.aggregation = aggregation
-        for parameter in self.backbone.parameters():
-            parameter.requires_grad_(backbone_training == "full")
+        self.aggregation_config = {
+            "gem_p": float(gem_p),
+            "netvlad_clusters": int(netvlad_clusters),
+            "salad_clusters": int(salad_clusters),
+            "salad_cluster_dim": int(salad_cluster_dim),
+            "salad_token_dim": int(salad_token_dim),
+            "salad_dropout": float(salad_dropout),
+        }
+
+        if aggregation == "avg":
+            self.pool = nn.AdaptiveAvgPool2d(1)
+            self.output_dim = self.feature_dim
+        elif aggregation == "gem":
+            self.pool = GeM(p=gem_p)
+            self.output_dim = self.feature_dim
+        elif aggregation == "netvlad":
+            self.pool = NetVLAD(self.feature_dim, num_clusters=netvlad_clusters)
+            self.output_dim = self.pool.output_dim
+        else:
+            self.pool = SALAD(
+                self.feature_dim,
+                num_clusters=salad_clusters,
+                cluster_dim=salad_cluster_dim,
+                token_dim=salad_token_dim,
+                dropout=salad_dropout,
+            )
+            self.output_dim = self.pool.output_dim
+
+        if backbone_training == "full":
+            trainable_backbone_modules = set(self.backbone._modules)
+        elif backbone_training == "conv4":
+            trainable_backbone_modules = {"conv4"}
+        else:
+            trainable_backbone_modules = set()
+        for name, module in self.backbone.named_children():
+            module.requires_grad_(name in trainable_backbone_modules)
 
     def forward(self, images):
         features = self.extract_features(images)
-        descriptors = self.pool_features(features)
-        return F.normalize(descriptors.flatten(1), p=2, dim=1)
+        descriptors = self.pool(features).flatten(1)
+        return F.normalize(descriptors, p=2, dim=1)
 
     def extract_features(self, images):
-        """Return the required spatial feature map from the ResNet backbone."""
-        raise NotImplementedError(
-            "Implement the required ResNet truncation and return its feature map."
-        )
+        """Return ResNet18 activations immediately after the conv4 block."""
+        return self.backbone(images)
 
-    def pool_features(self, features):
-        """Aggregate a spatial feature map into one vector per image."""
-        if self.aggregation == "avg":
-            return F.adaptive_avg_pool2d(features, 1)
-        return self.gem_pool(features)
+    @torch.no_grad()
+    def initialize_aggregation(self, local_features, seed=42):
+        if self.aggregation != "netvlad":
+            return
+        self.pool.initialize_clusters(local_features, seed=seed)
 
-    def gem_pool(self, features):
-        """TODO: implement GeM pooling and return shape [batch, channels, 1, 1]."""
-        raise NotImplementedError("Students should implement GeM pooling.")
+    @property
+    def aggregation_initialized(self):
+        if self.aggregation == "netvlad":
+            return bool(self.pool._initialized)
+        return True
 
     def train(self, mode=True):
         super().train(mode)
         for module in self.modules():
-            if isinstance(module, torch.nn.modules.batchnorm._BatchNorm):
+            if isinstance(module, nn.modules.batchnorm._BatchNorm):
                 module.eval()
         return self

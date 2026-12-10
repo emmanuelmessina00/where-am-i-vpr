@@ -70,6 +70,21 @@ class AggregatorTests(unittest.TestCase):
 
 
 class LossTests(unittest.TestCase):
+    def test_cosine_loss_matches_original_linear_hinge(self):
+        descriptors = torch.tensor(
+            [[1.0, 0.0], [0.0, 1.0], [0.8, -0.6], [0.8, -0.6]],
+            dtype=torch.float64,
+            requires_grad=True,
+        )
+        loss = contrastive_loss(descriptors, torch.tensor([0, 0, 1, 1]), loss="cosine")
+        self.assertAlmostEqual(loss.item(), 0.5 + 0.5 * (0.8 - 0.5))
+        loss.backward()
+        self.assertTrue(torch.isfinite(descriptors.grad).all())
+
+    def test_cosine_margin_rejects_euclidean_only_value(self):
+        with self.assertRaisesRegex(ValueError, "--similarity-margin.*between -1 and 1"):
+            main(["--mode", "train", "--loss", "cosine", "--similarity-margin", "1.5"])
+
     def test_separately_averages_positive_and_all_negative_pairs(self):
         descriptors = torch.tensor(
             [[1.0, 0.0], [0.0, 1.0], [0.8, -0.6], [0.8, -0.6]],
@@ -236,6 +251,32 @@ class InterfaceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r"Existing training history.*margin 0\.8"):
                 train(args, torch.device("cpu"))
             self.assertEqual(json.loads(history.read_text()), saved_history)
+
+    def test_resume_rejects_other_loss_even_when_numeric_margins_match(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "last.pt"
+            for saved, active in (("cosine", "euclidean"), ("euclidean", "cosine")):
+                with self.subTest(saved=saved, active=active):
+                    torch.save({"loss": {"name": f"{saved}_contrastive", "margin": 0.8}}, path)
+                    args = parse_args([
+                        "--mode", "train", "--resume", str(path), "--output-dir", directory,
+                        "--loss", active, "--euclidean-margin", "0.8", "--similarity-margin", "0.8",
+                    ])
+                    with self.assertRaisesRegex(ValueError, f"Resume checkpoint.*{saved}_contrastive.*--loss={active}"):
+                        train(args, torch.device("cpu"))
+
+    def test_resume_does_not_append_to_history_from_other_loss(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "last.pt"
+            torch.save({"loss": {"name": "cosine_contrastive", "margin": 0.5}}, path)
+            history = Path(directory) / "training_history.json"
+            history.write_text(json.dumps({"loss": {"name": "euclidean_contrastive", "margin": 0.5}}))
+            args = parse_args([
+                "--mode", "train", "--resume", str(path), "--output-dir", directory,
+                "--loss", "cosine",
+            ])
+            with self.assertRaisesRegex(ValueError, "Existing training history.*euclidean_contrastive.*--loss=cosine"):
+                train(args, torch.device("cpu"))
 
     def test_evaluation_loads_legacy_cosine_checkpoint(self):
         def offline_model(*args, **kwargs):

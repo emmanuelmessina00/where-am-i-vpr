@@ -62,8 +62,8 @@ with a fine-tuned GAP run's `split.json` before comparing Recall@1.
 
 ## Loss
 
-The experiments use L2-normalized descriptors and the pair terms of the
-Euclidean contrastive loss in [Radenović, Tolias and Chum, *Fine-tuning CNN
+The experiments use L2-normalized descriptors. `--loss euclidean` (the
+default) uses the pair terms in [Radenović, Tolias and Chum, *Fine-tuning CNN
 Image Retrieval with No Human Annotation*](https://arxiv.org/pdf/1711.02512),
 §3.3, Eq. (6). This project averages positive and negative terms separately:
 
@@ -76,9 +76,10 @@ $$
 where $d_{ij}=\lVert x_i-x_j\rVert_2$, $P$ contains same-place pairs
 excluding self-pairs, and $N$ contains different-place pairs.
 `--euclidean-margin` sets $\tau$ in Euclidean descriptor distance (0 to 2).
-For unit descriptors, the default `1.0` activates the same negative pairs
-as the previous cosine threshold `0.5`, but the overall loss and gradients
-are not equivalent: the negative term is now a squared distance hinge.
-Retrieval still ranks by cosine similarity.
+`--loss cosine` instead averages $1-s_{ij}$ for positives and
+$\max(0,s_{ij}-m)$ for negatives, where $s_{ij}$ is cosine similarity and
+`--similarity-margin` sets $m$ (default `0.5`). For unit descriptors the two
+default margins activate the same negatives, but the penalties and gradients
+differ. Retrieval still ranks by cosine similarity.
 
 For checkpoint and history compatibility, see the [resume instructions](../README.md#resume).

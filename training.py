@@ -13,7 +13,7 @@ from datasets.transforms import make_transform
 from datasets.test_dataset import PathDataset
 from evaluation import validation_recall
 from models import ResNetDescriptor
-from utils import contrastive_loss, loss_metadata, save_checkpoint
+from utils import contrastive_loss, loss_margin, loss_metadata, save_checkpoint
 
 
 def _restore_rng_state(checkpoint):
@@ -90,29 +90,41 @@ def _initialize_netvlad(model, places, training_ids, device, args):
     )
 
 
-def _validate_resume_margin(saved_margin, margin, source):
-    if saved_margin != margin:
+def _validate_resume_loss(saved, expected, loss, source, *, history=False):
+    metadata = saved.get("loss")
+    if metadata is None and history and "similarity_margin" in saved:
+        # The original cosine history recorded only the top-level margin.
+        metadata = {"name": "cosine_contrastive"}
+    name = metadata.get("name") if isinstance(metadata, dict) else None
+    if name != expected["name"]:
         raise ValueError(
-            f"{source} has Euclidean margin {saved_margin!r}, which does not match "
-            f"--euclidean-margin={margin}."
+            f"{source} has loss {name!r}, which does not match --loss={loss}. "
+            "Use matching training settings or start a new run in a separate output directory."
+        )
+    saved_margin = metadata.get("margin")
+    if "margin" not in metadata and name == "cosine_contrastive":
+        saved_margin = saved.get("similarity_margin")
+    if saved_margin != expected["margin"]:
+        flag = "--similarity-margin" if loss == "cosine" else "--euclidean-margin"
+        raise ValueError(
+            f"{source} has {loss} margin {saved_margin!r}, which does not match "
+            f"{flag}={expected['margin']}."
         )
 
 
 def train(args, device):
+    margin = loss_margin(args)
+    current_loss = loss_metadata(args.loss, margin)
     history_path = args.output_dir / "training_history.json"
     checkpoint = None
     previous_history = {}
     if args.resume:
         checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
-        _validate_resume_margin(
-            checkpoint["loss"]["margin"], args.euclidean_margin, "Resume checkpoint"
-        )
+        _validate_resume_loss(checkpoint, current_loss, args.loss, "Resume checkpoint")
         if history_path.is_file():
             previous_history = json.loads(history_path.read_text())
-            _validate_resume_margin(
-                previous_history["loss"]["margin"],
-                args.euclidean_margin,
-                "Existing training history",
+            _validate_resume_loss(
+                previous_history, current_loss, args.loss, "Existing training history", history=True
             )
 
     places = group_gsv_images(args.train_dir, args.min_images_per_place)
@@ -274,7 +286,7 @@ def train(args, device):
                 enabled=device.type == "cuda",
             ):
                 descriptors = model(images)
-            loss = contrastive_loss(descriptors, labels, args.euclidean_margin)
+            loss = contrastive_loss(descriptors, labels, margin, loss=args.loss)
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
@@ -332,7 +344,7 @@ def train(args, device):
                 "backbone": args.backbone,
                 "aggregation": args.aggregation,
                 "aggregation_config": model.aggregation_config,
-                "loss": loss_metadata(args.euclidean_margin),
+                "loss": current_loss,
                 "training_args": {
                     "epochs": args.epochs,
                     "steps_per_epoch": args.steps_per_epoch,

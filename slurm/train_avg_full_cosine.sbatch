@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#SBATCH --job-name=vpr-gap-conv4
+#SBATCH --job-name=vpr-gap-full-cosine
 #SBATCH --partition=gpu_a40
 #SBATCH --exclude=compute-5-11
 #SBATCH --nodes=1
@@ -24,15 +24,16 @@ fi
 cd "${PROJECT_DIR}"
 export PYTHONUNBUFFERED=1
 
-OUTPUT_DIR="artifacts/resnet18_avg_conv4"
+OUTPUT_DIR="artifacts/resnet18_avg_full_cosine"
 RESUME_ARGS=()
 if [[ -f "${OUTPUT_DIR}/last.pt" ]]; then
   RESUME_ARGS=(--resume "${OUTPUT_DIR}/last.pt")
 fi
 
 "${PYTHON}" main.py --mode train \
+  --loss cosine \
   --aggregation avg \
-  --backbone-training conv4 \
+  --backbone-training full \
   --train-dir data/gsv_xs/train \
   --output-dir "${OUTPUT_DIR}" \
   --epochs 6 \

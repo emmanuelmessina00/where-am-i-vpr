@@ -24,9 +24,9 @@ fi
 cd "${PROJECT_DIR}"
 export PYTHONUNBUFFERED=1
 
-SPLIT="artifacts/resnet18_avg_conv4/split.json"
+SPLIT="artifacts/resnet18_avg_conv4_cosine/split.json"
 if [[ ! -f "${SPLIT}" ]]; then
-  echo "Error: ${SPLIT} is missing. Run slurm/train_avg_conv4.sbatch first." >&2
+  echo "Error: ${SPLIT} is missing. Run slurm/train_avg_conv4_cosine.sbatch first." >&2
   exit 1
 fi
 

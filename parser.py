@@ -67,10 +67,20 @@ def parse_args(argv=None):
     parser.add_argument("--salad-token-dim", type=int, default=256)
     parser.add_argument("--salad-dropout", type=float, default=0.3)
     parser.add_argument(
+        "--loss", choices=("euclidean", "cosine"), default="euclidean",
+        help="contrastive loss used for training",
+    )
+    parser.add_argument(
         "--euclidean-margin",
         type=float,
         default=1.0,
-        help="negative-pair margin in Euclidean descriptor distance (0 to 2)",
+        help="negative-pair distance margin for --loss euclidean (0 to 2)",
+    )
+    parser.add_argument(
+        "--similarity-margin",
+        type=float,
+        default=0.5,
+        help="negative-pair similarity margin for --loss cosine (-1 to 1)",
     )
     parser.add_argument("--seed", type=int, default=42)
     return parser.parse_args(argv)

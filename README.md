@@ -84,8 +84,9 @@ python main.py --mode train --aggregation salad \
 ```
 
 Batch elements are places and each place contributes four images by default.
-For L2-normalized descriptors, let $d_{ij}=\lVert x_i-x_j\rVert_2$. Training
-uses the pairwise contrastive loss from [Radenović, Tolias and Chum,
+Choose the training objective with `--loss euclidean` (default) or
+`--loss cosine`. For L2-normalized descriptors, let $d_{ij}=\lVert x_i-x_j\rVert_2$.
+The Euclidean option uses the pairwise contrastive loss from [Radenović, Tolias and Chum,
 *Fine-tuning CNN Image Retrieval with No Human Annotation*](https://arxiv.org/pdf/1711.02512),
 §3.3, Eq. (6):
 
@@ -98,11 +99,12 @@ $$
 The two means exclude self-pairs and require at least one pair of each type.
 Set `--euclidean-margin` to choose $\tau$ in units of Euclidean descriptor
 distance (dimensionless, from 0 to 2), not geographic meters or squared distance.
-The default is `1.0`. Since $d^2=2-2\cos(x_i,x_j)$ for unit descriptors,
-$d<1$ selects the same active negatives as the old cosine threshold
-$\cos(x_i,x_j)>0.5$. The overall loss and its gradients are not equivalent:
-the old negative penalty was linear in excess cosine similarity, whereas the
-new one is quadratic in the Euclidean margin shortfall.
+The default is `1.0`. For `--loss cosine`, with cosine similarity $s$, the
+positive term is $1-s$ and the negative term is $\max(0,s-m)$.
+Set $m$ with `--similarity-margin` (from `-1` to `1`, default `0.5`).
+Since $d^2=2-2s$ for unit descriptors, the default thresholds activate the
+same negatives, but the penalties and gradients are not equivalent.
+Neither option changes how retrieval is ranked.
 
 Every run writes:
 
@@ -116,21 +118,22 @@ configuration and loss metadata.
 
 ### Resume
 
-Use the original settings, including the same `--euclidean-margin`, and set
-the new total epoch target:
+Use the original settings, including the same `--loss` and corresponding
+margin, and set the new total epoch target:
 
 ```bash
 python main.py --mode train \
   --aggregation gem \
   --output-dir artifacts/resnet18_gem \
+  --loss euclidean \
   --euclidean-margin 1.0 \
   --epochs 6 \
   --resume artifacts/resnet18_gem/last.pt
 ```
 
-Resume assumes a checkpoint from the current Euclidean training code.
-The margin must match the checkpoint and any existing training history in
-the output directory.
+Resume rejects a different loss or margin in the checkpoint or in any
+existing training history. To switch objectives, start a new run without
+`--resume` and use a separate output directory.
 
 ### Validate the frozen GAP baseline
 
@@ -141,7 +144,7 @@ test benchmarks:
 ```bash
 python main.py --mode validate-frozen \
   --train-dir data/gsv_xs/train \
-  --split artifacts/resnet18_avg_conv4/split.json \
+  --split artifacts/resnet18_avg_conv4_cosine/split.json \
   --output-dir artifacts/resnet18_avg_frozen
 ```
 

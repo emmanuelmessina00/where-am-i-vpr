@@ -21,11 +21,16 @@ def seed_everything(seed):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-def contrastive_loss(descriptors, labels, margin=0.5):
-    """Cosine contrastive loss over all positive and negative pairs in a batch.
 
-    Positive descriptors are pulled to cosine similarity one. Negative pairs
-    are pushed below ``margin``. Pairing the diagonal is excluded in both masks.
+def validate_euclidean_margin(margin):
+    if not 0.0 <= margin <= 2.0:
+        raise ValueError("--euclidean-margin must be between 0 and 2.")
+
+
+def contrastive_loss(descriptors, labels, margin=1.0):
+    """Euclidean contrastive loss (Radenovic et al., Eq. 6) on unit descriptors.
+
+    Average positive and negative terms separately over distinct image pairs.
     """
     if descriptors.ndim != 2 or labels.ndim != 1:
         raise ValueError("Descriptors must be 2-D and labels must be 1-D.")
@@ -33,23 +38,33 @@ def contrastive_loss(descriptors, labels, margin=0.5):
         raise ValueError("Descriptors and labels must have the same batch size.")
     if descriptors.shape[0] < 2:
         raise ValueError("Contrastive loss requires at least two descriptors.")
-    if not -1.0 <= margin <= 1.0:
-        raise ValueError("The cosine-similarity margin must be between -1 and 1.")
+    validate_euclidean_margin(margin)
 
-    descriptors = F.normalize(descriptors, p=2, dim=1)
-    similarities = descriptors @ descriptors.T
-    same_place = labels[:, None].eq(labels[None, :])
-    diagonal = torch.eye(len(labels), dtype=torch.bool, device=labels.device)
-    positive_mask = same_place & ~diagonal
-    negative_mask = ~same_place
+    # pdist returns the strict upper triangle in the same order as triu_indices.
+    row, col = torch.triu_indices(len(labels), len(labels), offset=1, device=labels.device)
+    positive_mask = labels[row].eq(labels[col])
+    negative_mask = ~positive_mask
     if not positive_mask.any():
         raise ValueError("The batch must contain at least one positive pair.")
     if not negative_mask.any():
         raise ValueError("The batch must contain at least one negative pair.")
 
-    positive_loss = (1.0 - similarities[positive_mask]).mean()
-    negative_loss = F.relu(similarities[negative_mask] - margin).mean()
-    return positive_loss + negative_loss
+    if descriptors.dtype in (torch.float16, torch.bfloat16):
+        descriptors = descriptors.float()
+    descriptors = F.normalize(descriptors, p=2, dim=1)
+    distances = F.pdist(descriptors, p=2)
+    positive_loss = distances[positive_mask].square().mean()
+    negative_loss = F.relu(margin - distances[negative_mask]).square().mean()
+    return 0.5 * (positive_loss + negative_loss)
+
+
+def loss_metadata(margin):
+    return {
+        "name": "euclidean_contrastive",
+        "margin": margin,
+        "positive": "mean(0.5 * distance**2)",
+        "negative": "mean(0.5 * relu(margin - distance)**2)",
+    }
 
 
 def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
@@ -66,12 +81,7 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
         "backbone": args.backbone,
         "aggregation": args.aggregation,
         "aggregation_config": dict(model.aggregation_config),
-        "similarity_margin": args.similarity_margin,
-        "loss": {
-            "name": "cosine_contrastive",
-            "positive": "mean(1 - cosine)",
-            "negative": "mean(relu(cosine - margin))",
-        },
+        "loss": loss_metadata(args.euclidean_margin),
         "training_split_hash": getattr(args, "training_split_hash", None),
         "training_place_ids": getattr(args, "training_place_ids", None),
         "validation_place_ids": getattr(args, "validation_place_ids", None),

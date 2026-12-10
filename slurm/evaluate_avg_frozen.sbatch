@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#SBATCH --job-name=vpr-gap-frozen-eval
+#SBATCH --job-name=vpr-gap-frozen-val
 #SBATCH --partition=gpu_a40
 #SBATCH --exclude=compute-5-11
 #SBATCH --nodes=1
@@ -24,11 +24,15 @@ fi
 cd "${PROJECT_DIR}"
 export PYTHONUNBUFFERED=1
 
-# Frozen GAP has no trainable parameters. This job evaluates the required
-# ImageNet-pretrained ResNet18 + GAP baseline on all configured test sets.
-"${PYTHON}" main.py --mode evaluate \
-  --data-root data \
+SPLIT="artifacts/resnet18_avg_conv4/split.json"
+if [[ ! -f "${SPLIT}" ]]; then
+  echo "Error: ${SPLIT} is missing. Run slurm/train_avg_conv4.sbatch first." >&2
+  exit 1
+fi
+
+"${PYTHON}" main.py --mode validate-frozen \
+  --train-dir data/gsv_xs/train \
+  --split "${SPLIT}" \
   --output-dir artifacts/resnet18_avg_frozen \
   --eval-batch-size 64 \
-  --num-workers 8 \
-  --seed 42
+  --num-workers 8

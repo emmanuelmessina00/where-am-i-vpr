@@ -9,7 +9,9 @@ def parse_args(argv=None):
         description="Train or evaluate visual place recognition models.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument("--mode", choices=("evaluate", "train"), required=True)
+    parser.add_argument(
+        "--mode", choices=("evaluate", "train", "validate-frozen"), required=True
+    )
     parser.add_argument("--backbone", choices=("resnet18",), default="resnet18")
     parser.add_argument(
         "--aggregation",
@@ -19,6 +21,9 @@ def parse_args(argv=None):
     )
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
+    parser.add_argument(
+        "--split", type=Path, help="training split.json to reuse with --mode validate-frozen"
+    )
     parser.add_argument(
         "--checkpoint",
         type=Path,
@@ -62,10 +67,10 @@ def parse_args(argv=None):
     parser.add_argument("--salad-token-dim", type=int, default=256)
     parser.add_argument("--salad-dropout", type=float, default=0.3)
     parser.add_argument(
-        "--similarity-margin",
+        "--euclidean-margin",
         type=float,
-        default=0.5,
-        help="negative-pair cosine-similarity margin",
+        default=1.0,
+        help="negative-pair margin in Euclidean descriptor distance (0 to 2)",
     )
     parser.add_argument("--seed", type=int, default=42)
     return parser.parse_args(argv)

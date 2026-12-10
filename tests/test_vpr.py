@@ -1,15 +1,19 @@
 """Focused tests for the required VPR components."""
 
+import json
+import math
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import torch
 
-from main import _write_markdown_results
+from main import _write_markdown_results, main
 from models.aggregators import GeM, NetVLAD, SALAD
 from models.resnet import ResNetDescriptor
 from parser import parse_args
+from training import train
 from utils import contrastive_loss, save_checkpoint
 
 
@@ -66,27 +70,95 @@ class AggregatorTests(unittest.TestCase):
 
 
 class LossTests(unittest.TestCase):
-    def test_easy_batch_has_zero_loss(self):
+    def test_separately_averages_positive_and_all_negative_pairs(self):
         descriptors = torch.tensor(
-            [[1.0, 0.0], [1.0, 0.0], [0.0, 1.0], [0.0, 1.0]]
+            [[1.0, 0.0], [0.0, 1.0], [0.8, -0.6], [0.8, -0.6]],
+            dtype=torch.float64,
+            requires_grad=True,
         )
-        loss = contrastive_loss(descriptors, torch.tensor([0, 0, 1, 1]), margin=0.0)
-        self.assertEqual(loss.item(), 0.0)
-
-    def test_loss_is_differentiable(self):
-        descriptors = torch.randn(8, 16, requires_grad=True)
-        labels = torch.tensor([0, 0, 1, 1, 2, 2, 3, 3])
-        loss = contrastive_loss(descriptors, labels)
+        loss = contrastive_loss(descriptors, torch.tensor([0, 0, 1, 1]))
+        expected = 0.5 + 0.25 * (1 - math.sqrt(0.4)) ** 2
+        self.assertAlmostEqual(loss.item(), expected)
         loss.backward()
-        self.assertIsNotNone(descriptors.grad)
-        self.assertTrue(torch.isfinite(loss))
+        self.assertTrue(torch.isfinite(descriptors.grad).all())
+        self.assertGreater(descriptors.grad.norm().item(), 0)
 
-    def test_rejects_batch_without_negative_pairs(self):
-        with self.assertRaises(ValueError):
-            contrastive_loss(torch.randn(2, 4), torch.tensor([0, 0]))
+    def test_negative_pairs_at_margin_have_zero_loss_and_gradient(self):
+        descriptors = torch.tensor(
+            [[1.0, 0.0], [1.0, 0.0], [0.0, 1.0], [0.0, 1.0]],
+            dtype=torch.float64,
+            requires_grad=True,
+        )
+        loss = contrastive_loss(
+            descriptors, torch.tensor([0, 0, 1, 1]), margin=math.sqrt(2)
+        )
+        self.assertEqual(loss.item(), 0.0)
+        loss.backward()
+        torch.testing.assert_close(descriptors.grad, torch.zeros_like(descriptors))
+
+    def test_coincident_negatives_have_finite_gradients_with_half_precision_input(self):
+        descriptors = torch.tensor(
+            [[1.0, 0.0]] * 3, dtype=torch.float16, requires_grad=True
+        )
+        loss = contrastive_loss(descriptors, torch.tensor([0, 0, 1]))
+        self.assertEqual(loss.item(), 0.5)
+        loss.backward()
+        self.assertTrue(torch.isfinite(descriptors.grad).all())
+
+    def test_rejects_batch_without_either_pair_type(self):
+        for labels, missing in [([0, 0], "negative"), ([0, 1], "positive")]:
+            with self.subTest(missing=missing):
+                with self.assertRaisesRegex(ValueError, f"at least one {missing} pair"):
+                    contrastive_loss(torch.randn(2, 4), torch.tensor(labels))
 
 
 class InterfaceTests(unittest.TestCase):
+    def test_validate_frozen_reuses_saved_ids_and_seed_without_benchmarks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            split = root / "split.json"
+            split.write_text(json.dumps({"seed": 19, "validation_place_ids": ["c", "a"]}))
+            images = root / "images"
+            images.mkdir()
+            for place_id in ("a", "b", "c"):
+                for index in range(2):
+                    (images / f"{index}@{place_id}@.jpg").touch()
+            output = root / "output"
+            with (
+                patch("main.ResNetDescriptor") as descriptor,
+                patch("main.validation_recall", return_value=[50.0, 100.0, 100.0, 100.0]) as recall,
+                patch("main.evaluate_benchmarks") as benchmarks,
+                patch("main.train") as train_run,
+            ):
+                main([
+                    "--mode", "validate-frozen", "--train-dir", str(images),
+                    "--split", str(split), "--output-dir", str(output),
+                ])
+                descriptor.assert_called_once_with(
+                    "avg", pretrained=True, backbone_training="frozen", backbone_name="resnet18"
+                )
+                recall.assert_called_once()
+                _, places, validation_ids, _, args = recall.call_args.args
+                self.assertEqual(validation_ids, ["c", "a"])
+                self.assertEqual(args.seed, 19)
+                self.assertEqual(places["c"], sorted(images.glob("*@c@.jpg")))
+                benchmarks.assert_not_called()
+                train_run.assert_not_called()
+            report = json.loads((output / "frozen_validation.json").read_text())
+            self.assertEqual(report["metrics"], {"R@1": 50, "R@5": 100, "R@10": 100, "R@20": 100})
+            self.assertEqual(report["validation_places"], 2)
+
+    def test_validate_frozen_does_not_drop_places_with_insufficient_images(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            split = root / "split.json"
+            split.write_text(json.dumps({"seed": 19, "validation_place_ids": ["a"]}))
+            (root / "0@a@.jpg").touch()
+            with self.assertRaisesRegex(ValueError, "missing or have fewer than two images.*a"):
+                main([
+                    "--mode", "validate-frozen", "--train-dir", str(root), "--split", str(split),
+                ])
+
     def test_parser_exposes_required_aggregations(self):
         args = parse_args(["--mode", "train", "--aggregation", "salad"])
         self.assertEqual(args.backbone, "resnet18")
@@ -114,7 +186,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertIn("| model | GEM | 256 | SF-XS | test | 1.00 | 2.00 | 3.00 |", text)
 
     def test_checkpoint_round_trip_preserves_model_and_aggregation_config(self):
-        args = parse_args(["--mode", "train", "--aggregation", "gem"])
+        args = parse_args(["--mode", "train", "--aggregation", "gem", "--euclidean-margin", "0.8"])
         args.gem_p = 2.5
         args.training_split_hash = "test-split"
         args.training_place_ids = ["a"]
@@ -142,6 +214,53 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(checkpoint["training_split_hash"], "test-split")
         self.assertIn("model_state_dict", checkpoint)
         self.assertIn("optimizer_state_dict", checkpoint)
+        self.assertEqual(checkpoint["loss"]["name"], "euclidean_contrastive")
+        self.assertEqual(checkpoint["loss"]["margin"], 0.8)
+
+    def test_resume_rejects_mismatched_checkpoint_margin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "last.pt"
+            torch.save({"loss": {"name": "euclidean_contrastive", "margin": 0.8}}, path)
+            args = parse_args(["--mode", "train", "--resume", str(path), "--output-dir", directory])
+            with self.assertRaisesRegex(ValueError, r"Resume checkpoint.*margin 0\.8"):
+                train(args, torch.device("cpu"))
+
+    def test_resume_rejects_mismatched_history_margin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "last.pt"
+            torch.save({"loss": {"name": "euclidean_contrastive", "margin": 1.0}}, path)
+            history = Path(directory) / "training_history.json"
+            saved_history = {"loss": {"name": "euclidean_contrastive", "margin": 0.8}}
+            history.write_text(json.dumps(saved_history))
+            args = parse_args(["--mode", "train", "--resume", str(path), "--output-dir", directory])
+            with self.assertRaisesRegex(ValueError, r"Existing training history.*margin 0\.8"):
+                train(args, torch.device("cpu"))
+            self.assertEqual(json.loads(history.read_text()), saved_history)
+
+    def test_evaluation_loads_legacy_cosine_checkpoint(self):
+        def offline_model(*args, **kwargs):
+            return ResNetDescriptor(*args, **{**kwargs, "pretrained": False})
+
+        model = ResNetDescriptor("avg", backbone_training="frozen")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "best.pt"
+            torch.save(
+                {
+                    "backbone_training": "frozen",
+                    "aggregation": "avg",
+                    "model_state_dict": model.state_dict(),
+                    "similarity_margin": 0.5,
+                    "loss": {"name": "cosine_contrastive"},
+                },
+                path,
+            )
+            with (
+                patch("main.ResNetDescriptor", side_effect=offline_model),
+                patch("main.evaluate_benchmarks", return_value={}),
+            ):
+                main(["--mode", "evaluate", "--checkpoint", str(path), "--output-dir", directory])
+            results = json.loads((Path(directory) / "results.json").read_text())
+        self.assertTrue(any(name.endswith("/best.pt)") for name in results))
 
 
 if __name__ == "__main__":

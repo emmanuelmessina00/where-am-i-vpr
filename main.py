@@ -4,11 +4,12 @@ import json
 
 import torch
 
-from evaluation import evaluate_benchmarks
+from datasets.train_dataset import group_gsv_images
+from evaluation import RECALL_VALUES, evaluate_benchmarks, validation_recall
 from models import ResNetDescriptor
 from parser import parse_args
 from training import train
-from utils import seed_everything
+from utils import seed_everything, validate_euclidean_margin
 
 
 def _validate_args(args):
@@ -18,8 +19,7 @@ def _validate_args(args):
         raise ValueError("Epochs, steps per epoch, and batch size must be positive.")
     if args.images_per_place < 2 or args.min_images_per_place < 1:
         raise ValueError("--images-per-place must be at least two and minimum images positive.")
-    if not -1.0 <= args.similarity_margin <= 1.0:
-        raise ValueError("--similarity-margin must be between -1 and 1.")
+    validate_euclidean_margin(args.euclidean_margin)
     if args.positive_dist_threshold < 0:
         raise ValueError("--positive-dist-threshold must be non-negative.")
     if args.learning_rate <= 0 or args.weight_decay < 0:
@@ -49,8 +49,15 @@ def _validate_args(args):
         raise ValueError("--val-fraction must be between zero and one.")
     if args.mode == "train" and args.checkpoint:
         raise ValueError("--checkpoint is for evaluation; use --resume when training.")
-    if args.mode == "evaluate" and args.resume is not None:
+    if args.mode != "train" and args.resume is not None:
         raise ValueError("--resume is only valid with --mode train.")
+    if args.mode == "validate-frozen":
+        if args.split is None:
+            raise ValueError("--mode validate-frozen requires --split pointing to a training split.json.")
+        if args.checkpoint:
+            raise ValueError("--checkpoint is only for --mode evaluate; validate-frozen uses ImageNet weights.")
+    elif args.split is not None:
+        raise ValueError("--split is only valid with --mode validate-frozen.")
 
 
 def _write_results(path, results):
@@ -59,28 +66,73 @@ def _write_results(path, results):
     temporary_path.replace(path)
 
 
+def _frozen_baseline(device):
+    return ResNetDescriptor(
+        "avg",
+        pretrained=True,
+        backbone_training="frozen",
+        backbone_name="resnet18",
+    ).to(device)
+
+
+def _validate_frozen(args, device):
+    split = json.loads(args.split.read_text())
+    if not isinstance(split, dict) or type(split.get("seed")) is not int:
+        raise ValueError(f"{args.split} must contain the integer training split seed.")
+    validation_ids = split.get("validation_place_ids")
+    if (
+        not isinstance(validation_ids, list)
+        or not validation_ids
+        or not all(isinstance(place_id, str) and place_id for place_id in validation_ids)
+        or len(set(validation_ids)) != len(validation_ids)
+    ):
+        raise ValueError(f"{args.split} must contain a nonempty list of unique validation place IDs.")
+
+    places = group_gsv_images(args.train_dir, min_images_per_place=2)
+    missing = [place_id for place_id in validation_ids if place_id not in places]
+    if missing:
+        raise ValueError(
+            f"{len(missing)} validation place(s) are missing or have fewer than two images "
+            f"under {args.train_dir}; examples: {', '.join(missing[:5])}."
+        )
+
+    args.seed = split["seed"]
+    seed_everything(args.seed)
+    recalls = validation_recall(_frozen_baseline(device), places, validation_ids, device, args)
+    metrics = {f"R@{k}": recall for k, recall in zip(RECALL_VALUES, recalls, strict=True)}
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    result_path = args.output_dir / "frozen_validation.json"
+    _write_results(
+        result_path,
+        {
+            "model": "ImageNet ResNet18 + GAP (frozen)",
+            "split": str(args.split),
+            "seed": args.seed,
+            "validation_places": len(validation_ids),
+            "metrics": metrics,
+        },
+    )
+    summary = ", ".join(f"{name}={recall:.2f}%" for name, recall in metrics.items())
+    print(f"GSV-XS frozen GAP validation: {summary}")
+    print(f"Saved metrics to {result_path}")
+
+
 def main(argv=None):
     args = parse_args(argv)
     _validate_args(args)
-    seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}; input resolution: 224x224")
 
+    if args.mode == "validate-frozen":
+        _validate_frozen(args, device)
+        return
+
+    seed_everything(args.seed)
     if args.mode == "train":
         train(args, device)
         return
 
-    models_to_evaluate = [
-        (
-            "ImageNet ResNet18 + GAP",
-            ResNetDescriptor(
-                "avg",
-                pretrained=True,
-                backbone_training="frozen",
-                backbone_name="resnet18",
-            ).to(device),
-        )
-    ]
+    models_to_evaluate = [("ImageNet ResNet18 + GAP", _frozen_baseline(device))]
     for checkpoint_path in args.checkpoint:
         checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
         if "backbone_training" not in checkpoint or "model_state_dict" not in checkpoint:

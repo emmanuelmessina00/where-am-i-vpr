@@ -84,33 +84,71 @@ python main.py --mode train --aggregation salad \
 ```
 
 Batch elements are places and each place contributes four images by default.
-Training uses L2-normalized cosine descriptors and:
+For L2-normalized descriptors, let $d_{ij}=\lVert x_i-x_j\rVert_2$. Training
+uses the pairwise contrastive loss from [Radenović, Tolias and Chum,
+*Fine-tuning CNN Image Retrieval with No Human Annotation*](https://arxiv.org/pdf/1711.02512),
+§3.3, Eq. (6):
 
-\[
-L = mean(1 - cosine_positive) + mean(relu(cosine_negative - margin)).
-\]
+$$
+\mathcal{L}
+= \operatorname{mean}_{\text{same place}}\left(\tfrac12 d_{ij}^2\right)
++ \operatorname{mean}_{\text{different place}}\left(\tfrac12\max(0,\tau-d_{ij})^2\right)
+$$
 
-The default margin is 0.5. Every run writes:
+The two means exclude self-pairs and require at least one pair of each type.
+Set `--euclidean-margin` to choose $\tau$ in units of Euclidean descriptor
+distance (dimensionless, from 0 to 2), not geographic meters or squared distance.
+The default is `1.0`. Since $d^2=2-2\cos(x_i,x_j)$ for unit descriptors,
+$d<1$ selects the same active negatives as the old cosine threshold
+$\cos(x_i,x_j)>0.5$. The overall loss and its gradients are not equivalent:
+the old negative penalty was linear in excess cosine similarity, whereas the
+new one is quadratic in the Euclidean margin shortfall.
+
+Every run writes:
 
 - `split.json`: split seed, percentages and exact place IDs;
 - `last.pt`: latest resumable state;
 - `best.pt`: best validation Recall@1 state;
-- `training_history.json`: losses and validation recalls.
+- `training_history.json`: loss metadata, per-epoch losses and validation recalls.
 
 Checkpoints contain model, optimizer, scaler, RNG, epoch, split, aggregation
 configuration and loss metadata.
 
 ### Resume
 
-Use the original settings and set the new total epoch target:
+Use the original settings, including the same `--euclidean-margin`, and set
+the new total epoch target:
 
 ```bash
 python main.py --mode train \
   --aggregation gem \
   --output-dir artifacts/resnet18_gem \
+  --euclidean-margin 1.0 \
   --epochs 6 \
   --resume artifacts/resnet18_gem/last.pt
 ```
+
+Resume assumes a checkpoint from the current Euclidean training code.
+The margin must match the checkpoint and any existing training history in
+the output directory.
+
+### Validate the frozen GAP baseline
+
+Evaluate the ImageNet-pretrained ResNet18 + GAP baseline on the same GSV-XS
+validation split as a fine-tuned GAP run, without training or running the
+test benchmarks:
+
+```bash
+python main.py --mode validate-frozen \
+  --train-dir data/gsv_xs/train \
+  --split artifacts/resnet18_avg_conv4/split.json \
+  --output-dir artifacts/resnet18_avg_frozen
+```
+
+The command reuses the validation place IDs and seed from `split.json`. It
+prints Recall@1/5/10/20 and writes `frozen_validation.json`. Compare its
+`metrics["R@1"]` with `best_validation_R@1` in the `conv4` and `full` runs'
+`training_history.json` files, provided the runs used the same split and seed.
 
 ## Evaluation
 

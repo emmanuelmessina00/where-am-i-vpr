@@ -13,7 +13,7 @@ from datasets.transforms import make_transform
 from datasets.test_dataset import PathDataset
 from evaluation import validation_recall
 from models import ResNetDescriptor
-from utils import contrastive_loss, save_checkpoint
+from utils import contrastive_loss, loss_metadata, save_checkpoint
 
 
 def _restore_rng_state(checkpoint):
@@ -90,7 +90,31 @@ def _initialize_netvlad(model, places, training_ids, device, args):
     )
 
 
+def _validate_resume_margin(saved_margin, margin, source):
+    if saved_margin != margin:
+        raise ValueError(
+            f"{source} has Euclidean margin {saved_margin!r}, which does not match "
+            f"--euclidean-margin={margin}."
+        )
+
+
 def train(args, device):
+    history_path = args.output_dir / "training_history.json"
+    checkpoint = None
+    previous_history = {}
+    if args.resume:
+        checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
+        _validate_resume_margin(
+            checkpoint["loss"]["margin"], args.euclidean_margin, "Resume checkpoint"
+        )
+        if history_path.is_file():
+            previous_history = json.loads(history_path.read_text())
+            _validate_resume_margin(
+                previous_history["loss"]["margin"],
+                args.euclidean_margin,
+                "Existing training history",
+            )
+
     places = group_gsv_images(args.train_dir, args.min_images_per_place)
     all_ids = sorted(places)
     if len(all_ids) < 2:
@@ -155,9 +179,7 @@ def train(args, device):
     ).to(device)
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     start_epoch, best_recall = 1, -1.0
-    checkpoint = None
-    if args.resume:
-        checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
+    if checkpoint is not None:
         if checkpoint.get("backbone_training") != args.backbone_training:
             raise ValueError("Resume checkpoint backbone mode does not match --backbone-training.")
         if checkpoint.get("backbone", "resnet18") != args.backbone:
@@ -166,8 +188,6 @@ def train(args, device):
             raise ValueError(
                 "Resume checkpoint aggregation does not match --aggregation."
             )
-        if checkpoint.get("similarity_margin") != args.similarity_margin:
-            raise ValueError("Resume checkpoint similarity margin does not match --similarity-margin.")
         saved_config = checkpoint.get("training_config")
         if saved_config is not None:
             current_config = {
@@ -236,12 +256,6 @@ def train(args, device):
             "validation_place_ids": validation_ids,
         },
     )
-    history_path = args.output_dir / "training_history.json"
-    previous_history = (
-        json.loads(history_path.read_text())
-        if args.resume and history_path.is_file()
-        else {}
-    )
     history = previous_history.get("history", [])
     best_epoch = previous_history.get("best_epoch", start_epoch - 1)
     for epoch in range(start_epoch, args.epochs + 1):
@@ -260,7 +274,7 @@ def train(args, device):
                 enabled=device.type == "cuda",
             ):
                 descriptors = model(images)
-            loss = contrastive_loss(descriptors, labels, args.similarity_margin)
+            loss = contrastive_loss(descriptors, labels, args.euclidean_margin)
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
@@ -318,7 +332,7 @@ def train(args, device):
                 "backbone": args.backbone,
                 "aggregation": args.aggregation,
                 "aggregation_config": model.aggregation_config,
-                "similarity_margin": args.similarity_margin,
+                "loss": loss_metadata(args.euclidean_margin),
                 "training_args": {
                     "epochs": args.epochs,
                     "steps_per_epoch": args.steps_per_epoch,

@@ -22,7 +22,7 @@
     "negative_exclusion_meters": 25.0
   },
   "training_args": {
-    "epochs": 6,
+    "epochs": 8,
     "steps_per_epoch": 1000,
     "batch_size_places": 32,
     "images_per_place": 4,
@@ -128,8 +128,40 @@
       "validation_R@5": 48.78,
       "validation_R@10": 54.81,
       "validation_R@20": 60.9
+    },
+    {
+      "epoch": 7,
+      "mean_train_loss": 0.2560547694414854,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 172587.33492171764,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 6576134.199250728,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.898892369383946,
+        "mean_negative_similarity": 0.8286459424459083
+      },
+      "validation_R@1": 34.3,
+      "validation_R@5": 49.3,
+      "validation_R@10": 55.38,
+      "validation_R@20": 61.22
+    },
+    {
+      "epoch": 8,
+      "mean_train_loss": 0.253714686691761,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 171890.34815824032,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 6515663.738243014,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.895262229990835,
+        "mean_negative_similarity": 0.8210261766939281
+      },
+      "validation_R@1": 34.65,
+      "validation_R@5": 49.91,
+      "validation_R@10": 55.74,
+      "validation_R@20": 61.64
     }
   ],
-  "best_epoch": 6,
-  "best_validation_R@1": 34.06
+  "best_epoch": 8,
+  "best_validation_R@1": 34.65
 }

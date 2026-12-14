@@ -41,3 +41,22 @@ neither training nor test benchmarks and writes
 
 The training jobs use the same seed, split configuration, batch construction
 and step budget, so their validation Recall@1 can be compared directly.
+
+## Sequential hyperparameter search
+
+From the repository root, with the Linux virtual environment in `.venv`
+and GSV-XS in `data/gsv_xs/train`, submit:
+
+```bash
+mkdir -p log
+sbatch slurm/tune.sbatch
+```
+
+The tuning job runs all 24 trials sequentially on one A40 GPU without test
+benchmark evaluation. It writes the trial artifacts and final `report.md`
+to `artifacts/tuning_<job-id>/`. Logs go to `log/vpr-gap-tune_<job-id>.out`
+and `log/vpr-gap-tune_<job-id>.err`.
+
+The requested walltime is four days. Check the partition and account limits
+before submitting; override the request with `sbatch --time=...` if needed.
+Allow enough time for the whole sweep: it does not resume a previous job.

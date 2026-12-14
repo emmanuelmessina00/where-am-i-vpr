@@ -164,6 +164,24 @@ Resume rejects a different loss or margin in the checkpoint or in any
 existing training history. To switch objectives, start a new run without
 `--resume` and use a separate output directory.
 
+### Sequential hyperparameter search
+
+```bash
+python tune.py --output-dir artifacts/tuning
+```
+
+The standalone command runs 24 fresh trainings (6 epochs of 1000 steps each)
+with ResNet18 + GAP, Euclidean loss and top-k mining. For each of `conv4` and
+`full`, it starts from the defaults in [tune.py](tune.py) and searches learning
+rate, K, Euclidean margin and augmentation in that order. Each stage keeps the
+best configuration by validation Recall@1 and retains the incumbent on ties.
+All trials use the same split seed and budget. No test benchmarks are run.
+
+Use `--train-dir` to point to a different GSV-XS training directory.
+`--output-dir` must be a new directory. It holds each trial's history and
+checkpoints and, on completion, `report.md` with the full comparison and a
+winning checkpoint for each strategy.
+
 ### Validate the frozen GAP baseline
 
 Evaluate the ImageNet-pretrained ResNet18 + GAP baseline on the same GSV-XS

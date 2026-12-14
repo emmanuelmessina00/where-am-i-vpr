@@ -82,5 +82,17 @@ def parse_args(argv=None):
         default=0.5,
         help="negative-pair similarity margin for --loss cosine (-1 to 1)",
     )
+    parser.add_argument(
+        "--negative-mining", choices=("none", "topk"), default="none",
+        help="negative selection within each training batch",
+    )
+    parser.add_argument(
+        "--hard-negatives", type=int, default=5,
+        help="maximum number of eligible negatives per image for top-k mining",
+    )
+    parser.add_argument(
+        "--negative-exclusion-meters", type=float, default=25.0,
+        help="exclude negatives at or below this geographic distance in top-k mining",
+    )
     parser.add_argument("--seed", type=int, default=42)
     return parser.parse_args(argv)

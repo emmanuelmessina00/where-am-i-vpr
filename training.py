@@ -13,7 +13,7 @@ from datasets.transforms import make_transform
 from datasets.test_dataset import PathDataset
 from evaluation import validation_recall
 from models import ResNetDescriptor
-from utils import contrastive_loss, loss_margin, loss_metadata, save_checkpoint
+from utils import contrastive_loss, loss_margin, loss_metadata, mining_metadata, save_checkpoint
 
 
 def _restore_rng_state(checkpoint):
@@ -115,17 +115,22 @@ def _validate_resume_loss(saved, expected, loss, source, *, history=False):
 def train(args, device):
     margin = loss_margin(args)
     current_loss = loss_metadata(args.loss, margin)
+    current_mining = mining_metadata(args)
     history_path = args.output_dir / "training_history.json"
     checkpoint = None
     previous_history = {}
     if args.resume:
         checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
         _validate_resume_loss(checkpoint, current_loss, args.loss, "Resume checkpoint")
+        if checkpoint.get("negative_mining", {"mode": "none"}) != current_mining:
+            raise ValueError("Resume checkpoint negative mining settings do not match.")
         if history_path.is_file():
             previous_history = json.loads(history_path.read_text())
             _validate_resume_loss(
                 previous_history, current_loss, args.loss, "Existing training history", history=True
             )
+            if previous_history.get("negative_mining", {"mode": "none"}) != current_mining:
+                raise ValueError("Existing training history negative mining settings do not match.")
 
     places = group_gsv_images(args.train_dir, args.min_images_per_place)
     all_ids = sorted(places)
@@ -170,10 +175,14 @@ def train(args, device):
         f"GSV-XS split: {len(training_ids)} train places, "
         f"{len(validation_ids)} validation places; split seed={args.seed}"
     )
+    dataset_options = (
+        {"include_coordinates": True} if args.negative_mining == "topk" else {}
+    )
     training_dataset = PlaceDataset(
         {place_id: places[place_id] for place_id in training_ids},
         make_transform(training=True),
         args.images_per_place,
+        **dataset_options,
     )
     training_loader = DataLoader(
         training_dataset,
@@ -276,7 +285,15 @@ def train(args, device):
             if isinstance(module, torch.nn.modules.batchnorm._BatchNorm):
                 module.eval()
         loss_total, steps = 0.0, 0
-        for images, labels in training_loader:
+        pair_totals = {
+            "positive_similarity_sum": torch.zeros((), dtype=torch.float64, device=device),
+            "positive_pair_count": torch.zeros((), dtype=torch.int64, device=device),
+            "negative_similarity_sum": torch.zeros((), dtype=torch.float64, device=device),
+            "negative_pair_count": torch.zeros((), dtype=torch.int64, device=device),
+        }
+        for batch in training_loader:
+            images, labels = batch[:2]
+            coordinates = batch[2].flatten(0, 1).to(device, non_blocking=True) if len(batch) == 3 else None
             images = images.flatten(0, 1).to(device, non_blocking=True)
             labels = labels.flatten().to(device, non_blocking=True)
             optimizer.zero_grad(set_to_none=True)
@@ -286,7 +303,13 @@ def train(args, device):
                 enabled=device.type == "cuda",
             ):
                 descriptors = model(images)
-            loss = contrastive_loss(descriptors, labels, margin, loss=args.loss)
+            loss, pair_stats = contrastive_loss(
+                descriptors, labels, margin, loss=args.loss, return_pair_stats=True,
+                negative_mining=args.negative_mining, hard_negatives=args.hard_negatives,
+                coordinates=coordinates, negative_exclusion_meters=args.negative_exclusion_meters,
+            )
+            for name in pair_totals:
+                pair_totals[name] += pair_stats[name]
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
@@ -304,10 +327,17 @@ def train(args, device):
             best_recall = current_recall
             best_epoch = epoch
         mean_loss = loss_total / steps
+        similarity_stats = {name: total.item() for name, total in pair_totals.items()}
+        for pair_type in ("positive", "negative"):
+            similarity_stats[f"mean_{pair_type}_similarity"] = (
+                similarity_stats[f"{pair_type}_similarity_sum"]
+                / similarity_stats[f"{pair_type}_pair_count"]
+            )
         history.append(
             {
                 "epoch": epoch,
                 "mean_train_loss": mean_loss,
+                "train_pair_similarity": similarity_stats,
                 "validation_R@1": val_recalls[0],
                 "validation_R@5": val_recalls[1],
                 "validation_R@10": val_recalls[2],
@@ -345,6 +375,7 @@ def train(args, device):
                 "aggregation": args.aggregation,
                 "aggregation_config": model.aggregation_config,
                 "loss": current_loss,
+                "negative_mining": current_mining,
                 "training_args": {
                     "epochs": args.epochs,
                     "steps_per_epoch": args.steps_per_epoch,

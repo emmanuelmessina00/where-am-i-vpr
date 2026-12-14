@@ -68,7 +68,7 @@ def download_all(data_root, force=False):
 
         zip_path = data_root / f"{dataset_name}.zip"
         print(f"Downloading {dataset_name} to {zip_path}")
-        downloaded = gdown.download(url, str(zip_path), fuzzy=True)
+        downloaded = gdown.download(url, str(zip_path))
         if downloaded is None:
             raise RuntimeError(f"Google Drive download failed for {dataset_name}.")
         shutil.unpack_archive(zip_path, extract_dir=data_root)

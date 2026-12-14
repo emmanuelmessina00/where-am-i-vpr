@@ -78,7 +78,6 @@ target/
 
 # Jupyter Notebook
 .ipynb_checkpoints
-artifacts/
 
 # IPython
 profile_default/
@@ -223,3 +222,5 @@ __marimo__/
 
 data/
 log/
+experiments/
+artifacts/

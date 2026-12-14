@@ -37,8 +37,11 @@ def loss_margin(args):
     return args.similarity_margin if args.loss == "cosine" else args.euclidean_margin
 
 
-def contrastive_loss(descriptors, labels, margin=None, *, loss="euclidean"):
-    """Average positive and negative terms separately over distinct image pairs."""
+def contrastive_loss(
+    descriptors, labels, margin=None, *, loss="euclidean", return_pair_stats=False,
+    negative_mining="none", hard_negatives=5, coordinates=None, negative_exclusion_meters=25.0,
+):
+    """Average positive and negative terms; optionally return detached similarity totals."""
     if descriptors.ndim != 2 or labels.ndim != 1:
         raise ValueError("Descriptors must be 2-D and labels must be 1-D.")
     if descriptors.shape[0] != labels.shape[0]:
@@ -48,6 +51,8 @@ def contrastive_loss(descriptors, labels, margin=None, *, loss="euclidean"):
     if margin is None:
         margin = 0.5 if loss == "cosine" else 1.0
     validate_loss_margin(loss, margin)
+    if negative_mining not in {"none", "topk"} or hard_negatives < 1:
+        raise ValueError("Invalid negative mining mode or hard-negative count.")
 
     # pdist returns the strict upper triangle in the same order as triu_indices.
     row, col = torch.triu_indices(len(labels), len(labels), offset=1, device=labels.device)
@@ -61,16 +66,72 @@ def contrastive_loss(descriptors, labels, margin=None, *, loss="euclidean"):
     if descriptors.dtype in (torch.float16, torch.bfloat16):
         descriptors = descriptors.float()
     descriptors = F.normalize(descriptors, p=2, dim=1)
+    selected_negatives = None
+    if negative_mining == "topk":
+        if coordinates is None or coordinates.shape != (len(labels), 2):
+            raise ValueError("Top-k mining requires latitude and longitude for every image.")
+        if not np.isfinite(negative_exclusion_meters) or negative_exclusion_meters < 0:
+            raise ValueError("Negative exclusion distance must be finite and non-negative.")
+        coordinates = coordinates.to(device=descriptors.device, dtype=torch.float64)
+        if not torch.isfinite(coordinates).all() or (
+            (coordinates[:, 0].abs() > 90) | (coordinates[:, 1].abs() > 180)
+        ).any():
+            raise ValueError("Invalid latitude or longitude for negative mining.")
+        radians = torch.deg2rad(coordinates)
+        latitude = radians[:, 0]
+        delta_latitude = latitude[:, None] - latitude[None, :]
+        delta_longitude = radians[:, 1, None] - radians[None, :, 1]
+        haversine = (
+            torch.sin(delta_latitude / 2).square()
+            + torch.cos(latitude[:, None]) * torch.cos(latitude[None, :])
+            * torch.sin(delta_longitude / 2).square()
+        ).clamp(0, 1)
+        distances_m = 2 * 6371000.0 * torch.asin(torch.sqrt(haversine))
+        eligible = labels[:, None].ne(labels[None, :]) & (distances_m > negative_exclusion_meters)
+        if not eligible.any(dim=1).all():
+            raise ValueError("At least one image has no eligible negatives after geographic filtering.")
+        similarity_matrix = descriptors @ descriptors.T
+        scores = similarity_matrix.masked_fill(~eligible, -torch.inf)
+        count = min(hard_negatives, len(labels) - 1)
+        values, indices = scores.topk(count, dim=1)
+        anchors = torch.arange(len(labels), device=descriptors.device)[:, None].expand_as(indices)
+        valid = torch.isfinite(values)
+        selected_negatives = (anchors[valid], indices[valid])
     if loss == "cosine":
         similarities = (descriptors @ descriptors.T)[row, col]
         positive_loss = (1.0 - similarities[positive_mask]).mean()
-        negative_loss = F.relu(similarities[negative_mask] - margin).mean()
-        return positive_loss + negative_loss
+        negative_scores = (
+            similarities[negative_mask] if selected_negatives is None
+            else similarity_matrix[selected_negatives]
+        )
+        negative_loss = F.relu(negative_scores - margin).mean()
+        value = positive_loss + negative_loss
+    else:
+        distances = F.pdist(descriptors, p=2)
+        positive_loss = distances[positive_mask].square().mean()
+        negative_distances = (
+            distances[negative_mask] if selected_negatives is None
+            else torch.linalg.vector_norm(
+                descriptors[selected_negatives[0]] - descriptors[selected_negatives[1]], dim=1
+            )
+        )
+        negative_loss = F.relu(margin - negative_distances).square().mean()
+        value = 0.5 * (positive_loss + negative_loss)
 
-    distances = F.pdist(descriptors, p=2)
-    positive_loss = distances[positive_mask].square().mean()
-    negative_loss = F.relu(margin - distances[negative_mask]).square().mean()
-    return 0.5 * (positive_loss + negative_loss)
+    if not return_pair_stats:
+        return value
+
+    with torch.no_grad():
+        if loss != "cosine":
+            similarities = (descriptors.detach() @ descriptors.detach().T)[row, col]
+        similarities = similarities.detach().to(torch.float64)
+        stats = {
+            "positive_similarity_sum": similarities[positive_mask].sum(),
+            "positive_pair_count": positive_mask.sum(),
+            "negative_similarity_sum": similarities[negative_mask].sum(),
+            "negative_pair_count": negative_mask.sum(),
+        }
+    return value, stats
 
 
 def loss_metadata(loss, margin):
@@ -89,6 +150,16 @@ def loss_metadata(loss, margin):
     }
 
 
+def mining_metadata(args):
+    if args.negative_mining == "none":
+        return {"mode": "none"}
+    return {
+        "mode": "topk",
+        "hard_negatives": args.hard_negatives,
+        "negative_exclusion_meters": args.negative_exclusion_meters,
+    }
+
+
 def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_suffix(".tmp")
@@ -104,6 +175,7 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
         "aggregation": args.aggregation,
         "aggregation_config": dict(model.aggregation_config),
         "loss": loss_metadata(args.loss, loss_margin(args)),
+        "negative_mining": mining_metadata(args),
         "training_split_hash": getattr(args, "training_split_hash", None),
         "training_place_ids": getattr(args, "training_place_ids", None),
         "validation_place_ids": getattr(args, "validation_place_ids", None),

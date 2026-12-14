@@ -12,6 +12,9 @@ python -m pip install --upgrade pip
 python -m pip install -e .
 ```
 
+For local Windows GPU runs corresponding to the SLURM jobs, see
+[`powershell/README.md`](powershell/README.md).
+
 ## Data
 
 ```bash
@@ -106,12 +109,32 @@ Since $d^2=2-2s$ for unit descriptors, the default thresholds activate the
 same negatives, but the penalties and gradients are not equivalent.
 Neither option changes how retrieval is ranked.
 
+Optional in-batch negative mining is enabled with
+`--negative-mining topk --hard-negatives 5 --negative-exclusion-meters 25`.
+For each image it selects up to five most similar images with a different
+place ID, excluding pairs at or below 25 metres using GSV-XS filename
+latitude/longitude and great-circle distance. Each selected directed pair
+contributes to the negative mean; if fewer than K are eligible, all eligible
+pairs are used. Training fails if an image has no eligible negatives or
+coordinates are invalid. The default `--negative-mining none` retains the
+original loss. Mining settings are saved in checkpoints and must match when
+resuming. Different settings require a new output directory. The recorded
+`train_pair_similarity` statistics still describe all positive and negative
+pairs in the batch, not only the selected hard negatives.
+
 Every run writes:
 
 - `split.json`: split seed, percentages and exact place IDs;
 - `last.pt`: latest resumable state;
 - `best.pt`: best validation Recall@1 state;
 - `training_history.json`: loss metadata, per-epoch losses and validation recalls.
+
+Each new history entry also records training cosine similarity sums, pair
+counts, and pair-weighted mean similarities separately for positive and
+negative pairs. These describe the augmented batches processed during the
+epoch, while model weights are changing; they are not validation metrics.
+When resuming an older run, earlier entries remain unchanged and do not gain
+statistics retroactively.
 
 Checkpoints contain model, optimizer, scaler, RNG, epoch, split, aggregation
 configuration and loss metadata.

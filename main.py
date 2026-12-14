@@ -1,6 +1,7 @@
 """Main command-line entry point for the VPR project experiments."""
 
 import json
+import math
 
 import torch
 
@@ -20,6 +21,10 @@ def _validate_args(args):
     if args.images_per_place < 2 or args.min_images_per_place < 1:
         raise ValueError("--images-per-place must be at least two and minimum images positive.")
     validate_loss_margin(args.loss, loss_margin(args))
+    if args.hard_negatives < 1:
+        raise ValueError("--hard-negatives must be positive.")
+    if not math.isfinite(args.negative_exclusion_meters) or args.negative_exclusion_meters < 0:
+        raise ValueError("--negative-exclusion-meters must be finite and non-negative.")
     if args.positive_dist_threshold < 0:
         raise ValueError("--positive-dist-threshold must be non-negative.")
     if args.learning_rate <= 0 or args.weight_decay < 0:

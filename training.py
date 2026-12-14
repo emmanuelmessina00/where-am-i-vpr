@@ -124,6 +124,11 @@ def train(args, device):
         _validate_resume_loss(checkpoint, current_loss, args.loss, "Resume checkpoint")
         if checkpoint.get("negative_mining", {"mode": "none"}) != current_mining:
             raise ValueError("Resume checkpoint negative mining settings do not match.")
+        if checkpoint.get("data_augmentation", True) != args.data_augmentation:
+            raise ValueError(
+                "Resume checkpoint data augmentation does not match "
+                "--data-augmentation/--no-data-augmentation."
+            )
         if history_path.is_file():
             previous_history = json.loads(history_path.read_text())
             _validate_resume_loss(
@@ -131,6 +136,10 @@ def train(args, device):
             )
             if previous_history.get("negative_mining", {"mode": "none"}) != current_mining:
                 raise ValueError("Existing training history negative mining settings do not match.")
+            if previous_history.get("data_augmentation", True) != args.data_augmentation:
+                raise ValueError(
+                    "Existing training history data augmentation does not match the resume settings."
+                )
 
     places = group_gsv_images(args.train_dir, args.min_images_per_place)
     all_ids = sorted(places)
@@ -180,7 +189,7 @@ def train(args, device):
     )
     training_dataset = PlaceDataset(
         {place_id: places[place_id] for place_id in training_ids},
-        make_transform(training=True),
+        make_transform(training=args.data_augmentation),
         args.images_per_place,
         **dataset_options,
     )
@@ -376,6 +385,7 @@ def train(args, device):
                 "aggregation_config": model.aggregation_config,
                 "loss": current_loss,
                 "negative_mining": current_mining,
+                "data_augmentation": args.data_augmentation,
                 "training_args": {
                     "epochs": args.epochs,
                     "steps_per_epoch": args.steps_per_epoch,

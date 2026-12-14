@@ -45,6 +45,12 @@ def parse_args(argv=None):
     parser.add_argument("--batch-size", type=int, default=32, help="places per training batch")
     parser.add_argument("--images-per-place", type=int, default=4)
     parser.add_argument("--min-images-per-place", type=int, default=4)
+    parser.add_argument(
+        "--data-augmentation",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="apply RandAugment to training images only",
+    )
     parser.add_argument("--val-fraction", type=float, default=0.1)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--weight-decay", type=float, default=1e-4)

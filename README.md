@@ -87,6 +87,10 @@ python main.py --mode train --aggregation salad \
 ```
 
 Batch elements are places and each place contributes four images by default.
+Training images use RandAugment by default (`--data-augmentation`). Pass
+`--no-data-augmentation` to disable it while keeping resize and normalization.
+Validation and evaluation preprocessing is unchanged.
+
 Choose the training objective with `--loss euclidean` (default) or
 `--loss cosine`. For L2-normalized descriptors, let $d_{ij}=\lVert x_i-x_j\rVert_2$.
 The Euclidean option uses the pairwise contrastive loss from [Radenović, Tolias and Chum,
@@ -131,7 +135,7 @@ Every run writes:
 
 Each new history entry also records training cosine similarity sums, pair
 counts, and pair-weighted mean similarities separately for positive and
-negative pairs. These describe the augmented batches processed during the
+negative pairs. These describe the training batches processed during the
 epoch, while model weights are changing; they are not validation metrics.
 When resuming an older run, earlier entries remain unchanged and do not gain
 statistics retroactively.
@@ -142,7 +146,9 @@ configuration and loss metadata.
 ### Resume
 
 Use the original settings, including the same `--loss` and corresponding
-margin, and set the new total epoch target:
+margin. Repeat `--no-data-augmentation` when resuming a run that disabled it.
+Checkpoints and history record the setting; older runs without it are treated
+as having augmentation enabled. Set the new total epoch target:
 
 ```bash
 python main.py --mode train \

@@ -176,6 +176,7 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
         "aggregation_config": dict(model.aggregation_config),
         "loss": loss_metadata(args.loss, loss_margin(args)),
         "negative_mining": mining_metadata(args),
+        "data_augmentation": args.data_augmentation,
         "training_split_hash": getattr(args, "training_split_hash", None),
         "training_place_ids": getattr(args, "training_place_ids", None),
         "validation_place_ids": getattr(args, "validation_place_ids", None),

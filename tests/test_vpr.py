@@ -208,7 +208,7 @@ class LossTests(unittest.TestCase):
 
 
 class InterfaceTests(unittest.TestCase):
-    def test_mining_training_and_resume_settings(self):
+    def test_training_and_resume_settings_for_mining_and_augmentation(self):
         class FakeModel(torch.nn.Module):
             def __init__(self, **kwargs):
                 super().__init__()
@@ -235,27 +235,55 @@ class InterfaceTests(unittest.TestCase):
                 "--images-per-place", "2", "--min-images-per-place", "2",
                 "--val-fraction", "0.2", "--steps-per-epoch", "2", "--num-workers", "0",
                 "--negative-mining", "topk", "--hard-negatives", "1",
+                "--no-data-augmentation",
             ])
             with (
                 patch("training.group_gsv_images", return_value=places),
                 patch("training.ResNetDescriptor", FakeModel),
-                patch("training.make_transform", return_value=lambda image: torch.tensor([1.0, float(image.getpixel((0, 0))[0]) / 255])),
+                patch("training.make_transform", return_value=lambda image: torch.tensor([1.0, float(image.getpixel((0, 0))[0]) / 255])) as make_transform,
                 patch("training.validation_recall", return_value=[50.0] * 4),
             ):
                 train(args, torch.device("cpu"))
+                make_transform.assert_called_once_with(training=False)
                 metadata = {"mode": "topk", "hard_negatives": 1, "negative_exclusion_meters": 25.0}
                 checkpoint = torch.load(root / "last.pt", weights_only=False)
                 history = json.loads((root / "training_history.json").read_text())
                 self.assertEqual(checkpoint["negative_mining"], metadata)
                 self.assertEqual(history["negative_mining"], metadata)
+                self.assertIs(checkpoint["data_augmentation"], False)
+                self.assertIs(history["data_augmentation"], False)
                 args.resume = root / "last.pt"
                 args.epochs = 2
                 args.hard_negatives = 2
                 with self.assertRaisesRegex(ValueError, "negative mining settings"):
                     train(args, torch.device("cpu"))
                 args.hard_negatives = 1
+                args.data_augmentation = True
+                with self.assertRaisesRegex(ValueError, "Resume checkpoint data augmentation"):
+                    train(args, torch.device("cpu"))
+                args.data_augmentation = False
+                history_path = root / "training_history.json"
+                history_path.write_text(json.dumps({**history, "data_augmentation": True}))
+                with self.assertRaisesRegex(ValueError, "Existing training history data augmentation"):
+                    train(args, torch.device("cpu"))
+                history_path.write_text(json.dumps(history))
                 train(args, torch.device("cpu"))
                 self.assertEqual(torch.load(root / "last.pt", weights_only=False)["epoch"], 2)
+
+    def test_data_augmentation_defaults_to_enabled_for_legacy_resume(self):
+        for flags in ([], ["--data-augmentation"]):
+            with self.subTest(flags=flags):
+                self.assertIs(parse_args(["--mode", "train", *flags]).data_augmentation, True)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "last.pt"
+            torch.save({"loss": {"name": "euclidean_contrastive", "margin": 1.0}}, path)
+            args = parse_args([
+                "--mode", "train", "--resume", str(path), "--output-dir", directory,
+                "--no-data-augmentation",
+            ])
+            with self.assertRaisesRegex(ValueError, "Resume checkpoint data augmentation"):
+                train(args, torch.device("cpu"))
 
     def test_train_history_saves_pair_totals_and_resumes_legacy_history(self):
         class FakeDataset(torch.utils.data.Dataset):

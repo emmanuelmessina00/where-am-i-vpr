@@ -1,0 +1,88 @@
+{
+  "backbone_training": "full",
+  "backbone": "resnet18",
+  "aggregation": "avg",
+  "aggregation_config": {
+    "gem_p": 3.0,
+    "netvlad_clusters": 64,
+    "salad_clusters": 64,
+    "salad_cluster_dim": 128,
+    "salad_token_dim": 256,
+    "salad_dropout": 0.3
+  },
+  "loss": {
+    "name": "euclidean_contrastive",
+    "margin": 0.5,
+    "positive": "mean(0.5 * distance**2)",
+    "negative": "mean(0.5 * relu(margin - distance)**2)"
+  },
+  "negative_mining": {
+    "mode": "topk",
+    "hard_negatives": 1,
+    "negative_exclusion_meters": 25.0
+  },
+  "data_augmentation": false,
+  "training_args": {
+    "epochs": 3,
+    "steps_per_epoch": 1000,
+    "batch_size_places": 32,
+    "images_per_place": 4,
+    "learning_rate": 0.03,
+    "weight_decay": 0.0001,
+    "seed": 42,
+    "backbone_training": "full",
+    "aggregation": "avg"
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "mean_train_loss": 0.05402377552911639,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 186169.84194380045,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 7256697.668517053,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.969634593457294,
+        "mean_negative_similarity": 0.91440242798854
+      },
+      "validation_R@1": 55.85,
+      "validation_R@5": 71.01,
+      "validation_R@10": 76.18,
+      "validation_R@20": 81.22
+    },
+    {
+      "epoch": 2,
+      "mean_train_loss": 0.04929627287760377,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 186343.0543552041,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 7109026.268159628,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.9705367414333547,
+        "mean_negative_similarity": 0.8957946406451144
+      },
+      "validation_R@1": 59.19,
+      "validation_R@5": 74.2,
+      "validation_R@10": 79.56,
+      "validation_R@20": 84.07
+    },
+    {
+      "epoch": 3,
+      "mean_train_loss": 0.047383465118706225,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 186449.23868751526,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 7041713.477577388,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.9710897848308087,
+        "mean_negative_similarity": 0.8873126861866669
+      },
+      "validation_R@1": 60.6,
+      "validation_R@5": 75.64,
+      "validation_R@10": 80.6,
+      "validation_R@20": 85.28
+    }
+  ],
+  "best_epoch": 3,
+  "best_validation_R@1": 60.6
+}

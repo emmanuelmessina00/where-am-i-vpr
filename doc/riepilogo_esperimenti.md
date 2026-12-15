@@ -110,19 +110,22 @@ Two intermediate checkpoints (full, euclid m=1.0, top-5, lr 3e-2, 3 epochs; with
 during development as a sanity check on cross-domain generalization. They were not used to choose hyperparameters, and no other model has been evaluated on the test.
 The official test evaluation should be done once, on the configurations chosen by validation. This should be mentioned in the report.
 
-R@1 (%), ImageNet GAP baseline vs the two checkpoints:
+Test Recall (%), R@1 / R@5 / R@10 / R@20, with the ImageNet GAP baseline for reference:
 
-| Test set | ImageNet GAP | lr 3e-2, aug on | lr 3e-2, aug off |
-|---|---:|---:|---:|
-| SF-XS | 9.90 | 15.00 | 13.90 |
-| Tokyo-XS | 25.71 | 25.40 | 24.13 |
-| SVOX snow | 2.87 | 34.02 | 31.26 |
-| SVOX rain | 1.92 | 38.53 | 37.78 |
-| SVOX sun | 1.41 | 24.47 | 22.60 |
-| SVOX night | 0.12 | 1.70 | 0.00 |
-| SVOX overcast | 4.36 | 45.53 | 46.22 |
+| Test set | ImageNet GAP (frozen) | lr 3e-2, aug on | lr 3e-2, aug off |
+|---|---|---|---|
+| SF-XS | 9.90 / 20.40 / 24.90 / 30.80 | 15.00 / 28.00 / 35.10 / 41.90 | 13.90 / 26.70 / 31.80 / 39.00 |
+| Tokyo-XS | 25.71 / 43.17 / 54.60 / 63.81 | 25.40 / 47.30 / 58.41 / 68.89 | 24.13 / 41.90 / 52.38 / 65.71 |
+| SVOX snow | 2.87 / 6.67 / 11.38 / 16.55 | 34.02 / 54.83 / 62.64 / 71.38 | 31.26 / 51.72 / 61.15 / 71.38 |
+| SVOX rain | 1.92 / 7.15 / 13.98 / 20.70 | 38.53 / 57.74 / 64.57 / 71.29 | 37.78 / 55.92 / 63.71 / 72.79 |
+| SVOX sun | 1.41 / 4.92 / 8.43 / 13.11 | 24.47 / 42.62 / 50.35 / 59.60 | 22.60 / 42.51 / 50.70 / 60.07 |
+| SVOX night | 0.12 / 0.12 / 0.97 / 3.52 | 1.70 / 8.02 / 12.64 / 17.86 | 0.00 / 0.12 / 0.24 / 0.85 |
+| SVOX overcast | 4.36 / 9.29 / 14.56 / 22.94 | 45.53 / 66.17 / 72.36 / 80.05 | 46.22 / 68.46 / 77.06 / 83.37 |
 
-SVOX night R@20: 3.52 (baseline), 17.86 (aug on), 0.85 (aug off). About 800-1000 queries per set: +-1.5 points of R@1 is noise (+-2.5 on Tokyo-XS, 315 queries).
+About 800-1000 queries per set: +-1.5 points of R@1 is noise (+-2.5 on Tokyo-XS, 315 queries). SF-XS has 34 of 1000 queries without any positive within 25 m, so R@N is capped at 96.6.
+Note the large SVOX night R@20 difference (aug on 17.86 vs aug off 0.85), which validation cannot show.
+
+
 
 ## 10. Training time (6 epochs, Diana's PC, RTX 5060 Ti, includes per-epoch validation, from file timestamps)
 

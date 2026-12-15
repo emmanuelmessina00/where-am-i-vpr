@@ -1,0 +1,136 @@
+{
+  "backbone_training": "conv4",
+  "backbone": "resnet18",
+  "aggregation": "avg",
+  "aggregation_config": {
+    "gem_p": 3.0,
+    "netvlad_clusters": 64,
+    "salad_clusters": 64,
+    "salad_cluster_dim": 128,
+    "salad_token_dim": 256,
+    "salad_dropout": 0.3
+  },
+  "loss": {
+    "name": "euclidean_contrastive",
+    "margin": 1.25,
+    "positive": "mean(0.5 * distance**2)",
+    "negative": "mean(0.5 * relu(margin - distance)**2)"
+  },
+  "negative_mining": {
+    "mode": "topk",
+    "hard_negatives": 1,
+    "negative_exclusion_meters": 25.0
+  },
+  "data_augmentation": false,
+  "training_args": {
+    "epochs": 6,
+    "steps_per_epoch": 1000,
+    "batch_size_places": 32,
+    "images_per_place": 4,
+    "learning_rate": 0.03,
+    "weight_decay": 0.0001,
+    "seed": 42,
+    "backbone_training": "conv4",
+    "aggregation": "avg"
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "mean_train_loss": 0.32216098430752754,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 159549.22697523236,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 3967649.8927746825,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.8309855571626685,
+        "mean_negative_similarity": 0.4999558836661646
+      },
+      "validation_R@1": 57.69,
+      "validation_R@5": 73.46,
+      "validation_R@10": 78.34,
+      "validation_R@20": 83.19
+    },
+    {
+      "epoch": 2,
+      "mean_train_loss": 0.2911467664241791,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 159843.18076638877,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 3214337.293571543,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.8325165664916082,
+        "mean_negative_similarity": 0.40503242106496257
+      },
+      "validation_R@1": 60.68,
+      "validation_R@5": 76.05,
+      "validation_R@10": 81.27,
+      "validation_R@20": 85.51
+    },
+    {
+      "epoch": 3,
+      "mean_train_loss": 0.2805507746785879,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 160262.30687513202,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 2997160.4491486074,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.834699514974646,
+        "mean_negative_similarity": 0.377666387241508
+      },
+      "validation_R@1": 63.21,
+      "validation_R@5": 77.41,
+      "validation_R@10": 82.21,
+      "validation_R@20": 86.88
+    },
+    {
+      "epoch": 4,
+      "mean_train_loss": 0.27487365436553957,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 160586.8342627585,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 2885881.6448210133,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.8363897617852005,
+        "mean_negative_similarity": 0.3636443604865188
+      },
+      "validation_R@1": 63.91,
+      "validation_R@5": 78.72,
+      "validation_R@10": 83.51,
+      "validation_R@20": 87.49
+    },
+    {
+      "epoch": 5,
+      "mean_train_loss": 0.26970566986501215,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 160956.3441749215,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 2792324.3566996558,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.8383142925777162,
+        "mean_negative_similarity": 0.35185538768896873
+      },
+      "validation_R@1": 64.97,
+      "validation_R@5": 79.17,
+      "validation_R@10": 84.05,
+      "validation_R@20": 87.87
+    },
+    {
+      "epoch": 6,
+      "mean_train_loss": 0.2664970801174641,
+      "train_pair_similarity": {
+        "positive_similarity_sum": 161106.46395229548,
+        "positive_pair_count": 192000,
+        "negative_similarity_sum": 2723934.563808129,
+        "negative_pair_count": 7936000,
+        "mean_positive_similarity": 0.8390961664182056,
+        "mean_negative_similarity": 0.3432377222540485
+      },
+      "validation_R@1": 65.25,
+      "validation_R@5": 79.7,
+      "validation_R@10": 84.34,
+      "validation_R@20": 88.19
+    }
+  ],
+  "best_epoch": 6,
+  "best_validation_R@1": 65.25
+}

@@ -34,4 +34,5 @@ fi
 
 exec "${PYTHON}" -u tune.py \
   --train-dir data/gsv_xs/train \
-  --output-dir "artifacts/tuning_${SLURM_JOB_ID}"
+  --output-dir "artifacts/tuning_${SLURM_JOB_ID}" \
+  --num-workers 8

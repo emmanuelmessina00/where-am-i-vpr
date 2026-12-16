@@ -11,7 +11,7 @@ from pathlib import Path
 STRATEGIES = ("conv4", "full")
 # Each stage lists its starting value first.
 SEARCH_SPACE = {
-    "learning-rate": (1e-4, 3e-4, 1e-3, 3e-3, 1e-2),
+    "learning-rate": (1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2),
     "hard-negatives": (5, 1, 3, 10),
     "euclidean-margin": (1.0, 0.5, 0.75, 1.25),
     "data-augmentation": (True, False),
@@ -30,10 +30,11 @@ FIXED_OPTIONS = {
     "min-images-per-place": 4,
     "val-fraction": 0.1,
     "eval-batch-size": 64,
-    "num-workers": 8,
+    "num-workers": 2,
     "weight-decay": 1e-4,
     "seed": 42,
 }
+RUN_OPTIONS = {}
 
 
 @dataclass(frozen=True)
@@ -48,21 +49,53 @@ class Trial:
 
 def _run_trial(directory, strategy, stage, config, train_dir):
     project_dir = Path(__file__).resolve().parent
-    command = [
-        sys.executable, "-u", str(project_dir / "main.py"),
-        "--train-dir", str(train_dir),
-        "--output-dir", str(directory),
-        "--backbone-training", strategy,
-    ]
-    for name, value in {**FIXED_OPTIONS, **config}.items():
-        if isinstance(value, bool):
-            command.append(f"--{name}" if value else f"--no-{name}")
-        else:
-            command.extend((f"--{name}", str(value)))
-
-    print(f"\n{directory.name}: {config}", flush=True)
-    subprocess.run(command, cwd=project_dir, check=True)
     history_path = directory / "training_history.json"
+    checkpoint_path = directory / "last.pt"
+    existing_history = None
+    if history_path.is_file():
+        existing_history = json.loads(history_path.read_text(encoding="utf-8"))
+        expected = {
+            "backbone": strategy,
+            "learning_rate": config["learning-rate"],
+            "hard_negatives": config["hard-negatives"],
+            "euclidean_margin": config["euclidean-margin"],
+            "data_augmentation": config["data-augmentation"],
+        }
+        actual = {
+            "backbone": existing_history.get("backbone_training"),
+            "learning_rate": existing_history.get("training_args", {}).get("learning_rate"),
+            "hard_negatives": existing_history.get("negative_mining", {}).get("hard_negatives"),
+            "euclidean_margin": existing_history.get("loss", {}).get("margin"),
+            "data_augmentation": existing_history.get("data_augmentation", True),
+        }
+        if actual != expected:
+            raise ValueError(
+                f"{directory} belongs to a different trial: expected {expected}, found {actual}"
+            )
+
+    if existing_history is not None and len(existing_history.get("history", ())) >= FIXED_OPTIONS["epochs"]:
+        print(f"\n{directory.name}: reusing completed trial", flush=True)
+    else:
+        command = [
+            sys.executable, "-u", str(project_dir / "main.py"),
+            "--train-dir", str(train_dir),
+            "--output-dir", str(directory),
+            "--backbone-training", strategy,
+        ]
+        for name, value in {**FIXED_OPTIONS, **config, **RUN_OPTIONS}.items():
+            if isinstance(value, bool):
+                command.append(f"--{name}" if value else f"--no-{name}")
+            else:
+                command.extend((f"--{name}", str(value)))
+        if checkpoint_path.is_file():
+            command.extend(("--resume", str(checkpoint_path)))
+            action = "resuming interrupted trial"
+        else:
+            action = "starting trial"
+
+        print(f"\n{directory.name}: {action} with {config}", flush=True)
+        subprocess.run(command, cwd=project_dir, check=True)
+
     history = json.loads(history_path.read_text(encoding="utf-8"))
     recall = history["best_validation_R@1"]
     epoch = history["best_epoch"]
@@ -106,16 +139,21 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/tuning"),
-                        help="new directory for trial artifacts and report.md")
+                        help="directory for trial artifacts and report.md; existing trials are reused or resumed")
+    parser.add_argument(
+        "--num-workers", type=int, default=FIXED_OPTIONS["num-workers"],
+        help="DataLoader workers passed to every trial",
+    )
     args = parser.parse_args(argv)
     train_dir = args.train_dir.resolve()
     if not train_dir.is_dir():
         parser.error(f"training directory does not exist: {train_dir}")
     output_dir = args.output_dir.resolve()
-    try:
-        output_dir.mkdir(parents=True)
-    except FileExistsError:
-        parser.error(f"output directory already exists; choose a new one: {output_dir}")
+    if args.num_workers < 0:
+        parser.error("--num-workers must be non-negative")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    global RUN_OPTIONS
+    RUN_OPTIONS = {"num-workers": args.num_workers}
 
     defaults = {name: values[0] for name, values in SEARCH_SPACE.items()}
     trials = []

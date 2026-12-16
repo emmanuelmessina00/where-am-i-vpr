@@ -67,3 +67,44 @@ class TuningTests(unittest.TestCase):
                     main(["--train-dir", directory, "--output-dir", str(output)])
             run.assert_called_once()
             self.assertFalse((output / "report.md").exists())
+
+    def test_resumes_interrupted_trial_with_configured_workers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "search"
+            trial_dir = output / "01-conv4-baseline"
+            trial_dir.mkdir(parents=True)
+            (trial_dir / "last.pt").write_bytes(b"checkpoint")
+            (trial_dir / "training_history.json").write_text(json.dumps({
+                "backbone_training": "conv4",
+                "training_args": {"learning_rate": 1e-4},
+                "negative_mining": {"hard_negatives": 5},
+                "loss": {"margin": 1.0},
+                "data_augmentation": True,
+                "history": [{"epoch": 4}],
+            }), encoding="utf-8")
+
+            def complete_trial(command, **kwargs):
+                args = parse_args(command[3:])
+                self.assertEqual(args.num_workers, 2)
+                self.assertEqual(args.resume.resolve(), (trial_dir / "last.pt").resolve())
+                (trial_dir / "training_history.json").write_text(json.dumps({
+                    "backbone_training": "conv4",
+                    "training_args": {"learning_rate": 1e-4},
+                    "negative_mining": {"hard_negatives": 5},
+                    "loss": {"margin": 1.0},
+                    "data_augmentation": True,
+                    "history": [{"epoch": epoch} for epoch in range(1, 7)],
+                    "best_validation_R@1": 12.5,
+                    "best_epoch": 6,
+                }), encoding="utf-8")
+
+                failure = RuntimeError("stop after resume")
+                raise failure
+
+            with patch("tune.subprocess.run", side_effect=complete_trial), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(RuntimeError, "stop after resume"):
+                    main([
+                        "--train-dir", directory,
+                        "--output-dir", str(output),
+                        "--num-workers", "2",
+                    ])

@@ -167,7 +167,7 @@ existing training history. To switch objectives, start a new run without
 ### Sequential hyperparameter search
 
 ```bash
-python tune.py --output-dir artifacts/tuning
+python tune.py --output-dir artifacts/tuning --num-workers 2
 ```
 
 The standalone command runs 24 fresh trainings (6 epochs of 1000 steps each)
@@ -178,9 +178,11 @@ best configuration by validation Recall@1 and retains the incumbent on ties.
 All trials use the same split seed and budget. No test benchmarks are run.
 
 Use `--train-dir` to point to a different GSV-XS training directory.
-`--output-dir` must be a new directory. It holds each trial's history and
-checkpoints and, on completion, `report.md` with the full comparison and a
-winning checkpoint for each strategy.
+Completed trials are reused when the same `--output-dir` is supplied again;
+an interrupted trial resumes from its `last.pt`. Use `--num-workers 2` on
+the laptop to reduce Windows shared-memory pressure, or the default 8 on HPC.
+The directory holds each trial's history and checkpoints and, on completion,
+`report.md` with the full comparison and a winning checkpoint for each strategy.
 
 ### Validate the frozen GAP baseline
 

@@ -39,6 +39,7 @@ for name, target in LINKS.items():
 
 script_args = json.loads(os.environ["VPR_ARGS"])
 log_path = PROJECT / "log" / f"{time.strftime('%Y%m%d-%H%M%S')}_{Path(script_args[0]).stem}.log"
+started = time.monotonic()
 process = subprocess.Popen(
     [sys.executable, "-u", *script_args],
     cwd=PROJECT,
@@ -57,4 +58,10 @@ with log_path.open("w", encoding="utf-8") as log, open("/content/run.log", "w", 
         for file in (log, live_log):
             file.write(line)
             file.flush()
-sys.exit(process.wait())
+    exit_code = process.wait()
+    minutes = (time.monotonic() - started) / 60
+    footer = f"finished with exit code {exit_code} in {minutes:.1f} min\n"
+    print(footer, end="", flush=True)
+    log.write(footer)
+    live_log.write(footer)
+sys.exit(exit_code)

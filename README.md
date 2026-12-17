@@ -128,6 +128,25 @@ resuming. Different settings require a new output directory. The recorded
 `train_pair_similarity` statistics still describe all positive and negative
 pairs in the batch, not only the selected hard negatives.
 
+To measure the contribution of the two mining operations, run the same
+configuration with four mining modes:
+
+| `--negative-mining` | Hard-negative selection | 25 m geographic exclusion |
+|---|---:|---:|
+| `none` | No | No |
+| `hard` | Yes | No |
+| `distance` | No | Yes |
+| `topk` | Yes | Yes |
+
+Keep `--hard-negatives` and `--negative-exclusion-meters` fixed across the
+four runs, and use identical seeds and train/validation splits. Repeating each
+configuration with multiple seeds gives a more reliable estimate. If $R$
+denotes validation Recall@1, the hard-selection main effect is estimated as
+$\tfrac12[(R_{hard}+R_{topk})-(R_{none}+R_{distance})]$, and the geographic
+exclusion main effect as
+$\tfrac12[(R_{distance}+R_{topk})-(R_{none}+R_{hard})]$. The difference
+$(R_{topk}-R_{distance})-(R_{hard}-R_{none})$ measures their interaction.
+
 Every run writes:
 
 - `split.json`: split seed, percentages and exact place IDs;

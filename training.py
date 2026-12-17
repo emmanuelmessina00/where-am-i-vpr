@@ -185,7 +185,9 @@ def train(args, device):
         f"{len(validation_ids)} validation places; split seed={args.seed}"
     )
     dataset_options = (
-        {"include_coordinates": True} if args.negative_mining == "topk" else {}
+        {"include_coordinates": True}
+        if args.negative_mining in {"distance", "topk"}
+        else {}
     )
     training_dataset = PlaceDataset(
         {place_id: places[place_id] for place_id in training_ids},

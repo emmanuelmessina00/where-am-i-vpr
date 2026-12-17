@@ -89,8 +89,10 @@ def parse_args(argv=None):
         help="negative-pair similarity margin for --loss cosine (-1 to 1)",
     )
     parser.add_argument(
-        "--negative-mining", choices=("none", "topk"), default="none",
-        help="negative selection within each training batch",
+        "--negative-mining",
+        choices=("none", "hard", "distance", "topk"),
+        default="none",
+        help="negative strategy: all, hard selection, geographic filtering, or both",
     )
     parser.add_argument(
         "--hard-negatives", type=int, default=5,

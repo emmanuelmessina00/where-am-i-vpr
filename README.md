@@ -15,6 +15,8 @@ python -m pip install -e .
 For local Windows GPU runs corresponding to the SLURM jobs, see
 [`powershell/README.md`](powershell/README.md).
 
+For Google Colab runs from the terminal, see [`colab/README.md`](colab/README.md).
+
 ## Data
 
 ```bash

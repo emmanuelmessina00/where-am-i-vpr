@@ -51,7 +51,7 @@ def contrastive_loss(
     if margin is None:
         margin = 0.5 if loss == "cosine" else 1.0
     validate_loss_margin(loss, margin)
-    if negative_mining not in {"none", "topk"} or hard_negatives < 1:
+    if negative_mining not in {"none", "hard", "distance", "topk"} or hard_negatives < 1:
         raise ValueError("Invalid negative mining mode or hard-negative count.")
 
     # pdist returns the strict upper triangle in the same order as triu_indices.
@@ -67,9 +67,13 @@ def contrastive_loss(
         descriptors = descriptors.float()
     descriptors = F.normalize(descriptors, p=2, dim=1)
     selected_negatives = None
-    if negative_mining == "topk":
+    if negative_mining in {"hard", "distance", "topk"}:
+        eligible = labels[:, None].ne(labels[None, :])
+    if negative_mining in {"distance", "topk"}:
         if coordinates is None or coordinates.shape != (len(labels), 2):
-            raise ValueError("Top-k mining requires latitude and longitude for every image.")
+            raise ValueError(
+                "Distance-based mining requires latitude and longitude for every image."
+            )
         if not np.isfinite(negative_exclusion_meters) or negative_exclusion_meters < 0:
             raise ValueError("Negative exclusion distance must be finite and non-negative.")
         coordinates = coordinates.to(device=descriptors.device, dtype=torch.float64)
@@ -87,16 +91,20 @@ def contrastive_loss(
             * torch.sin(delta_longitude / 2).square()
         ).clamp(0, 1)
         distances_m = 2 * 6371000.0 * torch.asin(torch.sqrt(haversine))
-        eligible = labels[:, None].ne(labels[None, :]) & (distances_m > negative_exclusion_meters)
+        eligible &= distances_m > negative_exclusion_meters
+    if negative_mining in {"hard", "distance", "topk"}:
         if not eligible.any(dim=1).all():
-            raise ValueError("At least one image has no eligible negatives after geographic filtering.")
+            raise ValueError("At least one image has no eligible negatives after filtering.")
         similarity_matrix = descriptors @ descriptors.T
-        scores = similarity_matrix.masked_fill(~eligible, -torch.inf)
-        count = min(hard_negatives, len(labels) - 1)
-        values, indices = scores.topk(count, dim=1)
-        anchors = torch.arange(len(labels), device=descriptors.device)[:, None].expand_as(indices)
-        valid = torch.isfinite(values)
-        selected_negatives = (anchors[valid], indices[valid])
+        if negative_mining in {"hard", "topk"}:
+            scores = similarity_matrix.masked_fill(~eligible, -torch.inf)
+            count = min(hard_negatives, len(labels) - 1)
+            values, indices = scores.topk(count, dim=1)
+            anchors = torch.arange(len(labels), device=descriptors.device)[:, None].expand_as(indices)
+            valid = torch.isfinite(values)
+            selected_negatives = (anchors[valid], indices[valid])
+        else:
+            selected_negatives = torch.where(eligible)
     if loss == "cosine":
         similarities = (descriptors @ descriptors.T)[row, col]
         positive_loss = (1.0 - similarities[positive_mask]).mean()
@@ -153,6 +161,16 @@ def loss_metadata(loss, margin):
 def mining_metadata(args):
     if args.negative_mining == "none":
         return {"mode": "none"}
+    if args.negative_mining == "hard":
+        return {
+            "mode": "hard",
+            "hard_negatives": args.hard_negatives,
+        }
+    if args.negative_mining == "distance":
+        return {
+            "mode": "distance",
+            "negative_exclusion_meters": args.negative_exclusion_meters,
+        }
     return {
         "mode": "topk",
         "hard_negatives": args.hard_negatives,

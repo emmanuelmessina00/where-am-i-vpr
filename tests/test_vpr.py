@@ -123,6 +123,38 @@ class LossTests(unittest.TestCase):
                 coordinates=torch.zeros_like(coordinates),
             )
 
+    def test_mining_modes_isolate_hard_selection_and_distance_filtering(self):
+        labels = torch.tensor([0, 0, 1, 1, 2, 2])
+        descriptors = torch.tensor([
+            [1.0, 0.0], [1.0, 0.0],
+            [0.8, 0.6], [0.8, 0.6],
+            [0.6, 0.8], [0.6, 0.8],
+        ])
+        coordinates = torch.tensor([
+            [0.0, 0.0], [0.0, 0.0],
+            [0.0, 0.0001], [0.0, 0.0001],
+            [0.0, 0.001], [0.0, 0.001],
+        ], dtype=torch.float64)
+
+        hard_only = contrastive_loss(
+            descriptors,
+            labels,
+            loss="cosine",
+            negative_mining="hard",
+            hard_negatives=1,
+        )
+        distance_only = contrastive_loss(
+            descriptors,
+            labels,
+            loss="cosine",
+            negative_mining="distance",
+            coordinates=coordinates,
+            negative_exclusion_meters=25,
+        )
+
+        self.assertAlmostEqual(hard_only.item(), 61 / 150, places=6)
+        self.assertAlmostEqual(distance_only.item(), 0.28, places=6)
+
     def test_gsv_coordinates_validate_and_preserve_hemisphere(self):
         name = "@0369415.05@6172669.77@21@H@-34.57946@-058.42374@foo@.jpg"
         self.assertEqual(coordinates_from_gsv_path(name), (-34.57946, -58.42374))

@@ -11,7 +11,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 usage() {
   cat >&2 <<'EOF'
 Usage:
-  ./colab/run.sh setup                  start the GPU session, mount Drive, download the datasets
+  ./colab/run.sh setup                  start the GPU session, mount Drive, unpack the datasets
   ./colab/run.sh SCRIPT.py [ARGS...]    run a project script on Colab, e.g. main.py --mode train ...
   ./colab/run.sh log                    print the last lines of the current or latest run
   ./colab/run.sh stop                   flush Drive and release the GPU session
@@ -51,7 +51,7 @@ case "${1:-}" in
       colab new -s "${SESSION}" --gpu "${GPU}"
     fi
     colab drivemount -s "${SESSION}"
-    run_remote download_datasets.py --data-root data
+    run_remote colab/prepare_data.py
     ;;
   log)
     log_copy="$(mktemp)"

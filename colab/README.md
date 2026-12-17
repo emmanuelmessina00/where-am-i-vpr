@@ -11,6 +11,48 @@ cluster and on the local GPU; only the `./colab/run.sh` prefix changes.
 - the CLI: `uv tool install google-colab-cli`. The first command opens the
   browser to sign in to Google.
 
+## Store the datasets on Google Drive (once)
+
+The dataset archives are kept on Google Drive in
+`My Drive/where-am-i-vpr/datasets/`, so they are downloaded only once. This needs
+about 10.4 GB of free Drive space. In a temporary notebook on
+[colab.research.google.com](https://colab.research.google.com) (no GPU needed),
+run this cell and wait for `Done`:
+
+```python
+from google.colab import drive
+drive.mount('/content/drive')
+
+import shutil, zipfile
+from pathlib import Path
+import gdown
+
+TARGET = Path('/content/drive/MyDrive/where-am-i-vpr/datasets')
+FILES = {  # name: (official Drive file ID, size in bytes)
+    'tokyo_xs.zip': ('15QB3VNKj93027UAQWv7pzFQO1JDCdZj2', 141384557),
+    'sf_xs.zip':    ('1tQqEyt3go3vMh4fj_LZrRcahoTbzzH-y', 1027728254),
+    'svox.zip':     ('16iuk8voW65GaywNUQlWAbDt6HZzAJ_t9', 3506974311),
+    'gsv_xs.zip':   ('1q7usSe9_5xV5zTfN-1In4DlmF5ReyU_A', 5674511837),
+}
+
+TARGET.mkdir(parents=True, exist_ok=True)
+for name, (file_id, size) in FILES.items():
+    saved = TARGET / name
+    if saved.is_file() and saved.stat().st_size == size:
+        print(f'{name}: already in Drive')
+        continue
+    local = Path('/content') / name
+    gdown.download(id=file_id, output=str(local))
+    if not zipfile.is_zipfile(local) or local.stat().st_size != size:
+        raise RuntimeError(f'{name}: wrong or incomplete download, run the cell again')
+    shutil.copy(local, saved)
+    local.unlink()
+    print(f'{name}: saved to Drive')
+
+drive.flush_and_unmount()  # wait until everything is uploaded
+print('Done')
+```
+
 ## Start a session
 
 From the repository root:
@@ -20,9 +62,10 @@ From the repository root:
 ```
 
 This starts a T4 session named `vpr` (or reuses it if it is running), mounts
-Google Drive and downloads the datasets. Approve the Drive access in the browser
-with the same Google account used for Colab. Set `COLAB_GPU=L4` (or `A100`) to
-request another GPU for a new session.
+Google Drive and unpacks the datasets from Drive to the Colab machine, because
+reading hundreds of thousands of images through the Drive mount is slow. Approve
+the Drive access in the browser with the same Google account used for Colab. Set
+`COLAB_GPU=L4` (or `A100`) to request another GPU for a new session.
 
 ## Run an experiment
 
@@ -70,7 +113,7 @@ The standard T4 machine has two CPUs, hence `--num-workers 2`.
 | Path in the commands | Location |
 |---|---|
 | `artifacts/`, `log/` | Google Drive, `My Drive/where-am-i-vpr/`; kept after the session ends |
-| `data/` | disk of the Colab machine; `setup` downloads it again in a new session |
+| `data/` | disk of the Colab machine; `setup` unpacks it again from Drive in a new session |
 
 To copy a result file to the local machine:
 

@@ -67,6 +67,11 @@ reading hundreds of thousands of images through the Drive mount is slow. Approve
 the Drive access in the browser with the same Google account used for Colab. Set
 `COLAB_GPU=L4` (or `A100`) to request another GPU for a new session.
 
+Only the folders used by the experiments (`EXPECTED_PATHS` in
+`download_datasets.py`) are unpacked. The SVOX training images, needed only for
+the uncertainty extension, are not. Run `setup` once per session, then run as
+many experiments as needed.
+
 ## Run an experiment
 
 Only committed files are sent to Colab, so commit before running. The commit

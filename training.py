@@ -12,7 +12,7 @@ from datasets.transforms import make_transform
 from datasets.test_dataset import PathDataset
 from evaluation import validation_recall
 from models import ResNetDescriptor
-from utils import contrastive_loss, loss_margin, save_checkpoint
+from utils import contrastive_loss, loss_margin, loss_metadata, mining_metadata, save_checkpoint
 
 
 def _write_history(path, data):
@@ -101,7 +101,7 @@ def train(args, device):
 
     dataset_options = (
         {"include_coordinates": True}
-        if args.negative_mining in {"distance", "topk"}
+        if args.negative_mining in {"distance", "topk"} or args.mining_diagnostics
         else {}
     )
 
@@ -139,10 +139,9 @@ def train(args, device):
     else:
         _initialize_netvlad(model, places, training_ids, device, args) #
 
-    optimizer = torch.optim.SGD(
+    optimizer = torch.optim.Adam(
         (parameter for parameter in model.parameters() if parameter.requires_grad),
         lr=args.learning_rate,
-        momentum=0.9,
         weight_decay=args.weight_decay,
     )
     if checkpoint is not None:
@@ -164,6 +163,9 @@ def train(args, device):
     best_epoch = previous_history.get("best_epoch", start_epoch - 1)
 
     #Loop around epoch with BN in eval, contrastive loss, validation and best.pt
+    current_loss = loss_metadata(args.loss, margin)
+    current_mining = mining_metadata(args)
+
     for epoch in range(start_epoch, args.epochs + 1):
         model.train()
         for module in model.modules():
@@ -171,6 +173,14 @@ def train(args, device):
                 module.eval()
 
         loss_total, steps = 0.0, 0
+        pair_totals = {
+            "positive_similarity_sum": torch.zeros((), dtype=torch.float64, device=device),
+            "positive_pair_count": torch.zeros((), dtype=torch.int64, device=device),
+            "negative_similarity_sum": torch.zeros((), dtype=torch.float64, device=device),
+            "negative_pair_count": torch.zeros((), dtype=torch.int64, device=device),
+        }
+        mining_totals = {}
+
         for batch in training_loader:
             images, labels = batch[:2]
             coordinates = batch[2].flatten(0, 1).to(device, non_blocking=True) if len(batch) == 3 else None
@@ -179,21 +189,30 @@ def train(args, device):
 
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(
-                device_type=device.type,
-                dtype=torch.float16,
-                enabled=device.type == "cuda",
+                    device_type=device.type,
+                    dtype=torch.float16,
+                    enabled=device.type == "cuda",
             ):
                 descriptors = model(images)
-            loss = contrastive_loss(
+
+            loss, pair_stats = contrastive_loss(
                 descriptors,
                 labels,
                 margin,
                 loss=args.loss,
+                return_pair_stats=True,
                 negative_mining=args.negative_mining,
                 hard_negatives=args.hard_negatives,
                 coordinates=coordinates,
                 negative_exclusion_meters=args.negative_exclusion_meters,
+                return_mining_stats=args.mining_diagnostics,
             )
+            for name in pair_totals:
+                pair_totals[name] += pair_stats[name]
+            if args.mining_diagnostics:
+                for name, value in pair_stats.items():
+                    if name not in pair_totals:
+                        mining_totals[name] = value.clone() if name not in mining_totals else mining_totals[name] + value
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
@@ -211,42 +230,50 @@ def train(args, device):
             best_epoch = epoch
 
         mean_loss = loss_total / steps
-        history.append(
-            {
-                "epoch": epoch,
-                "mean_train_loss": mean_loss,
-                "validation_R@1": val_recalls[0],
-                "validation_R@5": val_recalls[1],
-                "validation_R@10": val_recalls[2],
-                "validation_R@20": val_recalls[3],
-            }
-        )
+        similarity_stats = {name: total.item() for name, total in pair_totals.items()}
+        for pair_type in ("positive", "negative"):
+            similarity_stats[f"mean_{pair_type}_similarity"] = (
+                    similarity_stats[f"{pair_type}_similarity_sum"]
+                    / similarity_stats[f"{pair_type}_pair_count"]
+            )
+
+        entry = {
+            "epoch": epoch,
+            "mean_train_loss": mean_loss,
+            "train_pair_similarity": similarity_stats,
+            "validation_R@1": val_recalls[0],
+            "validation_R@5": val_recalls[1],
+            "validation_R@10": val_recalls[2],
+            "validation_R@20": val_recalls[3],
+        }
+        if args.mining_diagnostics:
+            diag = {name: total.item() for name, total in mining_totals.items()}
+            candidates = diag["candidate_negative_count"]
+            selected = diag["selected_negative_count"]
+            diag.update({
+                "exclusion_threshold_m": args.negative_exclusion_meters,
+                "within_exclusion_distance_fraction": diag["within_exclusion_distance_count"] / candidates,
+                "excluded_negative_fraction": diag["excluded_negative_count"] / candidates,
+                "eligible_negative_fraction": diag["eligible_negative_count"] / candidates,
+                "selected_negative_fraction": selected / candidates,
+                "active_negative_fraction": diag["active_negative_count"] / selected,
+                "mean_selected_negative_similarity": diag["selected_negative_similarity_sum"] / selected,
+                "mean_selected_negative_distance": diag["selected_negative_distance_sum"] / selected,
+                "mean_positive_loss": diag["positive_loss_sum"] / steps,
+                "mean_negative_loss": diag["negative_loss_sum"] / steps,
+            })
+            entry["negative_mining_diagnostics"] = diag
+
+        history.append(entry)
         print(
             f"Epoch {epoch}/{args.epochs}: loss={mean_loss:.4f}, "
             f"validation R@1/R@5/R@10/R@20={val_recalls}"
         )
 
-        save_checkpoint(
-            args.output_dir / "last.pt",
-            model,
-            optimizer,
-            scaler,
-            epoch,
-            best_recall,
-            args,
-        )
+        save_checkpoint(args.output_dir / "last.pt", model, optimizer, scaler, epoch, best_recall, args)
         if improved:
-            save_checkpoint(
-                args.output_dir / "best.pt",
-                model,
-                optimizer,
-                scaler,
-                epoch,
-                best_recall,
-                args,
-            )
+            save_checkpoint(args.output_dir / "best.pt", model, optimizer, scaler, epoch, best_recall, args)
 
-        #Writing of history saving the loss, recall, best_epoch
         _write_history(
             history_path,
             {
@@ -254,12 +281,24 @@ def train(args, device):
                 "backbone": args.backbone,
                 "aggregation": args.aggregation,
                 "aggregation_config": model.aggregation_config,
-                "loss": args.loss,
-                "margin": margin,
-                "negative_mining": args.negative_mining,
+                "loss": current_loss,
+                "negative_mining": current_mining,
                 "data_augmentation": args.data_augmentation,
+                "training_args": {
+                    "epochs": args.epochs,
+                    "steps_per_epoch": args.steps_per_epoch,
+                    "batch_size_places": args.batch_size,
+                    "images_per_place": args.images_per_place,
+                    "learning_rate": args.learning_rate,
+                    "weight_decay": args.weight_decay,
+                    "seed": args.seed,
+                    "backbone_training": args.backbone_training,
+                    "aggregation": args.aggregation,
+                    "netvlad_init_images": args.netvlad_init_images,
+                },
                 "history": history,
                 "best_epoch": best_epoch,
                 "best_validation_R@1": best_recall,
             },
         )
+

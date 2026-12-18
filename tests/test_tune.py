@@ -1,5 +1,3 @@
-"""Unit tests for the sequential hyperparameter search runner."""
-
 import contextlib
 import io
 import json
@@ -10,11 +8,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from parser import parse_args
-from tune import main
+from tune import AGGREGATION_SEARCH_SPACE, _run_trial, main
 
 
 class TuningTests(unittest.TestCase):
-    # Verify 24-trial coordinate search, fail-fast behavior, and resume wiring.
     def test_runs_sequential_search_and_reports_both_winners(self):
         configs = []
 
@@ -71,35 +68,99 @@ class TuningTests(unittest.TestCase):
             run.assert_called_once()
             self.assertFalse((output / "report.md").exists())
 
+    def test_searches_each_aggregation_and_reuses_matching_trials(self):
+        for aggregation, expected_count in (("gem", 32), ("netvlad", 34), ("salad", 50)):
+            with self.subTest(aggregation=aggregation), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / "search"
+                configs = []
+
+                def fake_training(command, **kwargs):
+                    args = parse_args(command[3:])
+                    self.assertEqual(args.aggregation, aggregation)
+                    config = {
+                        name: getattr(args, name.replace("-", "_"))
+                        for name in AGGREGATION_SEARCH_SPACE[aggregation]
+                    }
+                    configs.append((args.backbone_training, config))
+                    score = sum(
+                        config[name] == values[-1]
+                        for name, values in AGGREGATION_SEARCH_SPACE[aggregation].items()
+                    )
+                    args.output_dir.mkdir()
+                    (args.output_dir / "training_history.json").write_text(json.dumps({
+                        "backbone_training": args.backbone_training,
+                        "aggregation": args.aggregation,
+                        "aggregation_config": {
+                            name.replace("-", "_"): value for name, value in config.items()
+                            if name != "netvlad-init-images"
+                        },
+                        "training_args": {
+                            "learning_rate": args.learning_rate,
+                            "netvlad_init_images": args.netvlad_init_images,
+                        },
+                        "negative_mining": {"hard_negatives": args.hard_negatives},
+                        "loss": {"margin": args.euclidean_margin},
+                        "data_augmentation": args.data_augmentation,
+                        "history": [{"epoch": epoch} for epoch in range(1, 7)],
+                        "best_validation_R@1": score,
+                        "best_epoch": 3,
+                    }), encoding="utf-8")
+
+                arguments = [
+                    "--train-dir", directory, "--output-dir", str(output),
+                    "--aggregation", aggregation,
+                ]
+                with patch("tune.subprocess.run", side_effect=fake_training), contextlib.redirect_stdout(io.StringIO()):
+                    main(arguments)
+                    main(arguments)
+                self.assertEqual(len(configs), expected_count)
+                for strategy in ("conv4", "full"):
+                    strategy_configs = [config for mode, config in configs if mode == strategy]
+                    for name, values in AGGREGATION_SEARCH_SPACE[aggregation].items():
+                        self.assertEqual({config[name] for config in strategy_configs}, set(values))
+                    self.assertEqual(
+                        strategy_configs[-1],
+                        {name: values[-1] for name, values in AGGREGATION_SEARCH_SPACE[aggregation].items()},
+                    )
+                report = (output / "report.md").read_text(encoding="utf-8")
+                self.assertIn(f"ResNet18 + {aggregation.upper()}", report)
+                for name, values in AGGREGATION_SEARCH_SPACE[aggregation].items():
+                    self.assertIn(f"{name}={values[-1]}", report)
+
+
     def test_resumes_interrupted_trial_with_configured_workers(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "search"
             trial_dir = output / "01-conv4-baseline"
             trial_dir.mkdir(parents=True)
             (trial_dir / "last.pt").write_bytes(b"checkpoint")
-            history_payload = {
+            (trial_dir / "training_history.json").write_text(json.dumps({
                 "backbone_training": "conv4",
                 "training_args": {"learning_rate": 1e-4},
-                "negative_mining": "topk",
-                "hard_negatives": 5,
-                "loss": "euclidean",
-                "margin": 1.0,
+                "negative_mining": {"hard_negatives": 5},
+                "loss": {"margin": 1.0},
                 "data_augmentation": True,
                 "history": [{"epoch": 4}],
-            }
-            (trial_dir / "training_history.json").write_text(json.dumps(history_payload), encoding="utf-8")
+            }), encoding="utf-8")
 
             def complete_trial(command, **kwargs):
                 args = parse_args(command[3:])
                 self.assertEqual(args.num_workers, 2)
                 self.assertEqual(args.resume.resolve(), (trial_dir / "last.pt").resolve())
                 (trial_dir / "training_history.json").write_text(json.dumps({
-                    **history_payload,
+                    "backbone_training": "conv4",
+                    "training_args": {"learning_rate": 1e-4},
+                    "negative_mining": {"hard_negatives": 5},
+                    "loss": {"margin": 1.0},
+                    "data_augmentation": True,
                     "history": [{"epoch": epoch} for epoch in range(1, 7)],
                     "best_validation_R@1": 12.5,
                     "best_epoch": 6,
                 }), encoding="utf-8")
-                raise RuntimeError("stop after resume")
+
+                failure = RuntimeError("stop after resume")
+                raise failure
+
             with patch("tune.subprocess.run", side_effect=complete_trial), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaisesRegex(RuntimeError, "stop after resume"):
                     main([

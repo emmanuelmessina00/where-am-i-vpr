@@ -112,6 +112,21 @@ def _validate_resume_loss(saved, expected, loss, source, *, history=False):
         )
 
 
+def _validate_resume_optimizer(checkpoint):
+    optimizer = checkpoint.get("optimizer")
+    if optimizer is None:
+        optimizer_groups = checkpoint.get("optimizer_state_dict", {}).get(
+            "param_groups", []
+        )
+        if any("momentum" in group for group in optimizer_groups):
+            optimizer = "sgd"
+    if optimizer is not None and optimizer != "adam":
+        raise ValueError(
+            f"Resume checkpoint optimizer {optimizer!r} does not match Adam. "
+            "Start a new run in a separate output directory."
+        )
+
+
 def train(args, device):
     margin = loss_margin(args)
     current_loss = loss_metadata(args.loss, margin)
@@ -121,6 +136,7 @@ def train(args, device):
     previous_history = {}
     if args.resume:
         checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
+        _validate_resume_optimizer(checkpoint)
         _validate_resume_loss(checkpoint, current_loss, args.loss, "Resume checkpoint")
         if checkpoint.get("negative_mining", {"mode": "none"}) != current_mining:
             raise ValueError("Resume checkpoint negative mining settings do not match.")
@@ -265,10 +281,9 @@ def train(args, device):
     else:
         _initialize_netvlad(model, places, training_ids, device, args)
 
-    optimizer = torch.optim.SGD(
+    optimizer = torch.optim.Adam(
         (parameter for parameter in model.parameters() if parameter.requires_grad),
         lr=args.learning_rate,
-        momentum=0.9,
         weight_decay=args.weight_decay,
     )
     if checkpoint is not None:
@@ -423,6 +438,7 @@ def train(args, device):
                     "seed": args.seed,
                     "backbone_training": args.backbone_training,
                     "aggregation": args.aggregation,
+                    "netvlad_init_images": args.netvlad_init_images,
                 },
                 "history": history,
                 "best_epoch": best_epoch,

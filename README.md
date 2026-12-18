@@ -203,19 +203,62 @@ existing training history. To switch objectives, start a new run without
 
 ```bash
 python tune.py --output-dir artifacts/tuning --num-workers 2
+python tune.py --aggregation gem --output-dir artifacts/tuning_gem --num-workers 2
 ```
 
-The standalone command runs 24 fresh trainings (6 epochs of 1000 steps each)
+The default command runs 26 fresh trainings (6 epochs of 1000 steps each)
 with ResNet18 + GAP, Euclidean loss and top-k mining. For each of `conv4` and
 `full`, it starts from the defaults in [tune.py](tune.py) and searches learning
 rate, K, Euclidean margin and augmentation in that order. Each stage keeps the
 best configuration by validation Recall@1 and retains the incumbent on ties.
 All trials use the same split seed and budget. No test benchmarks are run.
 
+Select `--aggregation gem`, `netvlad` or `salad` to also search the selected
+layer's parameters, after the shared stages. The proposed values (defaults
+first) are:
+
+| Layer | Parameter | Values |
+| --- | --- | --- |
+| GeM | initial `--gem-p` | 3, 1, 2, 4 |
+| NetVLAD | `--netvlad-clusters` | 64, 32, 128 |
+| NetVLAD | `--netvlad-init-images` | 256, 128, 64 |
+| SALAD | `--salad-clusters` | 64, 32, 15, 128 |
+| SALAD | `--salad-cluster-dim` | 128, 64, 32, 256 |
+| SALAD | `--salad-token-dim` | 256, 64, 32, 128, 512 |
+| SALAD | `--salad-dropout` | 0.3, 0, 0.5 |
+
+The [GeM paper](doc/%5B19%5D.pdf), Table 1, uses a shared initial `p=3`;
+Figure 4 illustrates `p=1, 3, 10` (not a sweep of trainable initializations).
+The [NetVLAD paper](doc/%5B2%5D.pdf), Section 5.1 and Appendix A, uses
+64 clusters. Its [official initialization code](https://github.com/Relja/netvlad/blob/master/getClusters.m)
+samples up to 100 features per image from 500 images, for up to 50,000 features.
+Here, initialization samples all spatial features per image and caps the total
+at 50,000, so those image counts are not directly comparable; 512 images can
+hit the same cap as 256 and is not included in the sweep.
+
+The [SALAD paper](doc/%5B13%5D.pdf), Section 4.1, uses 64 clusters, 128
+cluster dimensions, 256 token dimensions and dropout 0.3. It also reports
+smaller configurations `(32, 64, 64)` and `(15, 32, 32)` for
+`(clusters, cluster dimensions, token dimensions)`. The paper labels the latter
+as `512 + 32`, although its own `clusters * cluster_dim + token_dim` formula
+gives `15 * 32 + 32 = 512` total. The
+[official SALAD implementation](https://github.com/serizba/salad/blob/main/models/aggregators/salad.py)
+uses the same formula; we do not assume which part of the paper's label is a typo.
+The sequential search varies one parameter at a time, so it does not guarantee
+testing those three-value configurations together.
+
+The remaining alternatives are exploratory, not previously validated optima.
+The paper results use different backbones and training setups, so they do not
+establish optimal settings for this ResNet18 implementation. The complete search
+uses 32, 34 or 50 trials respectively, across both backbone strategies; larger
+descriptors can increase memory and training time.
+
 Use `--train-dir` to point to a different GSV-XS training directory.
 Completed trials are reused when the same `--output-dir` is supplied again;
 an interrupted trial resumes from its `last.pt`. Use `--num-workers 2` on
 the laptop to reduce Windows shared-memory pressure, or the default 8 on HPC.
+Use a separate output directory for each aggregation and for new Adam searches;
+older SGD checkpoints cannot be resumed with Adam.
 The directory holds each trial's history and checkpoints and, on completion,
 `report.md` with the full comparison and a winning checkpoint for each strategy.
 

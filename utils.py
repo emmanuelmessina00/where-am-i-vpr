@@ -221,6 +221,7 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
     checkpoint = {
         "model_state_dict": model.state_dict(),
         "optimizer_state_dict": optimizer.state_dict(),
+        "optimizer": optimizer.__class__.__name__.lower(),
         "scaler_state_dict": scaler.state_dict(),
         "epoch": epoch,
         "best_validation_recall_at_1": best_recall,

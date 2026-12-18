@@ -14,7 +14,7 @@ from main import _write_markdown_results, main
 from models.aggregators import GeM, NetVLAD, SALAD
 from models.resnet import ResNetDescriptor
 from parser import parse_args
-from training import train
+from training import _validate_resume_optimizer, train
 from utils import contrastive_loss, save_checkpoint
 from datasets.train_dataset import coordinates_from_gsv_path
 
@@ -51,6 +51,12 @@ class AggregatorTests(unittest.TestCase):
         self.assertEqual(output.shape, (2, 48))
         self.assertTrue(torch.isfinite(output).all())
 
+    def test_salad_paper_small_configuration_dimension(self):
+        layer = SALAD(256, num_clusters=15, cluster_dim=32, token_dim=32)
+        output = layer(torch.randn(2, 256, 14, 14))
+        self.assertEqual(output.shape, (2, 512))
+        self.assertTrue(torch.isfinite(output).all())
+
     def test_backbone_training_modes_only_enable_expected_layers(self):
         full = ResNetDescriptor("gem", backbone_training="full")
         partial = ResNetDescriptor("gem", backbone_training="conv4")
@@ -69,6 +75,20 @@ class AggregatorTests(unittest.TestCase):
         self.assertTrue(
             not any(parameter.requires_grad for parameter in frozen.backbone.parameters())
         )
+
+
+class OptimizerTests(unittest.TestCase):
+    def test_resume_rejects_legacy_sgd_checkpoint(self):
+        checkpoint = {
+            "optimizer_state_dict": {
+                "param_groups": [{"momentum": 0.9}],
+            }
+        }
+        with self.assertRaisesRegex(ValueError, "does not match Adam"):
+            _validate_resume_optimizer(checkpoint)
+
+    def test_resume_accepts_adam_checkpoint(self):
+        _validate_resume_optimizer({"optimizer": "adam"})
 
 
 class LossTests(unittest.TestCase):
@@ -450,7 +470,7 @@ class InterfaceTests(unittest.TestCase):
             backbone_training="conv4",
             gem_p=2.5,
         )
-        optimizer = torch.optim.SGD(
+        optimizer = torch.optim.Adam(
             (parameter for parameter in model.parameters() if parameter.requires_grad),
             lr=args.learning_rate,
         )
@@ -466,6 +486,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(checkpoint["aggregation"], "gem")
         self.assertEqual(checkpoint["aggregation_config"]["gem_p"], 2.5)
         self.assertEqual(checkpoint["training_split_hash"], "test-split")
+        self.assertEqual(checkpoint["optimizer"], "adam")
         self.assertIn("model_state_dict", checkpoint)
         self.assertIn("optimizer_state_dict", checkpoint)
         self.assertEqual(checkpoint["loss"]["name"], "euclidean_contrastive")

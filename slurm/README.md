@@ -52,7 +52,7 @@ mkdir -p log
 sbatch slurm/tune.sbatch
 ```
 
-The tuning job runs all 24 trials sequentially on one A40 GPU without test
+The tuning job runs all 26 GAP trials sequentially on one A40 GPU without test
 benchmark evaluation. It writes the trial artifacts and final `report.md`
 to `artifacts/tuning_<job-id>/`. Logs go to `log/vpr-gap-tune_<job-id>.out`
 and `log/vpr-gap-tune_<job-id>.err`.

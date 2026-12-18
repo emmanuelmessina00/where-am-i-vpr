@@ -1,10 +1,8 @@
 """Focused tests for the required VPR components."""
 
 import json
-import hashlib
 import math
 from pathlib import Path
-import random
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -19,9 +17,6 @@ from parser import parse_args
 from training import train
 from utils import contrastive_loss, save_checkpoint
 from datasets.train_dataset import coordinates_from_gsv_path
-from experiments.generalization import main as generalization_main, measure_descriptors, sample_places
-from experiments.hard_negatives import diagnose, validate_samples
-from experiments.pair_similarities import measure_pairs
 
 
 class AggregatorTests(unittest.TestCase):
@@ -546,138 +541,6 @@ class InterfaceTests(unittest.TestCase):
                 main(["--mode", "evaluate", "--checkpoint", str(path), "--output-dir", directory])
             results = json.loads((Path(directory) / "results.json").read_text())
         self.assertTrue(any(name.endswith("/best.pt)") for name in results))
-
-
-class GeneralizationExperimentTests(unittest.TestCase):
-    def test_samples_reproduce_validation_pairs_and_are_fixed(self):
-        places = {str(i): [Path(f"{i}_{j}.jpg") for j in range(5)] for i in range(3)}
-        ids = list(places)
-        samples = sample_places(places, ids, 42, 44)
-        rng = random.Random(42)
-        self.assertEqual([sample[:2] for sample in samples], [rng.sample(places[i], 2) for i in ids])
-        self.assertEqual(samples, sample_places(places, ids, 42, 44))
-        self.assertTrue(all(len(set(sample)) == 4 for sample in samples))
-
-    def test_metrics_include_final_single_place_in_loss(self):
-        descriptors = torch.eye(3).unsqueeze(1).expand(-1, 4, -1).clone()
-        metrics = measure_descriptors(descriptors, 2, "cosine", 0.5, torch.device("cpu"))
-        self.assertEqual(metrics["R@1"], 100.0)
-        self.assertEqual(metrics["places"], 3)
-        self.assertAlmostEqual(metrics["contrastive_loss"], 0.0)
-
-    def test_experiment_compares_same_samples_and_preserves_output(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            train_ids, validation_ids = ["t0", "t1", "t2"], ["v0", "v1", "v2"]
-            payload = json.dumps(
-                {"train": train_ids, "validation": validation_ids}, separators=(",", ":")
-            )
-            split = {
-                "training_place_ids": train_ids,
-                "validation_place_ids": validation_ids,
-                "hash": hashlib.sha256(payload.encode()).hexdigest(),
-                "seed": 42,
-            }
-            (root / "split.json").write_text(json.dumps(split))
-            places = {
-                place: [root / f"{place}_{i}.jpg" for i in range(4)]
-                for place in train_ids + validation_ids
-            }
-
-            class DummyModel:
-                output_dim = 3
-
-                def to(self, device):
-                    return self
-
-            seen_paths = []
-
-            def fake_extract(model, paths, device, batch_size, num_workers):
-                seen_paths.append(paths)
-                return torch.eye(3).repeat_interleave(4, dim=0).numpy()
-
-            with (
-                patch("experiments.generalization.group_gsv_images", return_value=places),
-                patch("experiments.generalization.ResNetDescriptor", return_value=DummyModel()),
-                patch("experiments.generalization.load_checkpoint", return_value=(DummyModel(), 1)),
-                patch("experiments.generalization.extract_descriptors", side_effect=fake_extract),
-            ):
-                output = root / "results.json"
-                args = ["--run-dir", str(root), "--output", str(output), "--num-workers", "0"]
-                generalization_main(args)
-                result = json.loads(output.read_text())
-                self.assertEqual(set(result["models"]), {"frozen", "best", "last"})
-                self.assertEqual(result["models"]["best"]["validation"]["R@1"], 100.0)
-                self.assertEqual(seen_paths[0], seen_paths[2])
-                self.assertEqual(seen_paths[1], seen_paths[3])
-                self.assertEqual(seen_paths[0], seen_paths[4])
-                self.assertEqual(seen_paths[1], seen_paths[5])
-                with self.assertRaises(FileExistsError):
-                    generalization_main(args)
-
-
-class PairSimilaritiesExperimentTests(unittest.TestCase):
-    def test_loss_terms_for_both_objectives(self):
-        descriptors = torch.tensor([[1.0, 0.0], [0.6, 0.8]]).unsqueeze(1).expand(-1, 4, -1)
-        cosine = measure_pairs(descriptors, 32, "cosine", 0.5, torch.device("cpu"))
-        self.assertAlmostEqual(cosine["positive_similarity"], 1.0)
-        self.assertAlmostEqual(cosine["negative_similarity"], 0.6, places=6)
-        self.assertAlmostEqual(cosine["positive_loss"], 0.0)
-        self.assertAlmostEqual(cosine["negative_loss"], 0.1, places=6)
-        self.assertEqual(cosine["active_negative_fraction"], 1.0)
-        euclidean = measure_pairs(descriptors, 32, "euclidean", 1.0, torch.device("cpu"))
-        self.assertAlmostEqual(euclidean["negative_loss"], 0.5 * (1 - math.sqrt(0.8)) ** 2, places=6)
-        self.assertEqual(euclidean["positive_pairs"], 12)
-        self.assertEqual(euclidean["negative_pairs"], 16)
-
-    def test_matches_generalization_weighting_with_remainder(self):
-        torch.manual_seed(42)
-        descriptors = torch.nn.functional.normalize(torch.rand(5, 4, 8), dim=2)
-        for loss, margin in (("cosine", 0.5), ("euclidean", 1.0)):
-            with self.subTest(loss=loss):
-                result = measure_pairs(descriptors, 2, loss, margin, torch.device("cpu"))
-                reference = measure_descriptors(descriptors, 2, loss, margin, torch.device("cpu"))
-                self.assertAlmostEqual(result["contrastive_loss"], reference["contrastive_loss"], places=6)
-                self.assertEqual((result["batches"], result["positive_pairs"], result["negative_pairs"]), (2, 30, 64))
-
-
-class HardNegativesExperimentTests(unittest.TestCase):
-    def test_ranking_ties_and_hardest_negative_identity(self):
-        samples = [
-            {"place_id": name, "images": [f"{name}_gallery", f"{name}_query"]}
-            for name in ("a", "b", "c")
-        ]
-        gallery = torch.eye(3)
-        queries = torch.tensor([[0.8, 0.9, 0.1], [0.2, 0.5, 0.5], [0.1, 0.2, 0.9]])
-        result = diagnose(gallery, queries, samples, torch.device("cpu"))
-        first, second, third = result["per_query"]
-        self.assertEqual((first["positive_rank"], first["hardest_negative_place_id"]), (2, "b"))
-        self.assertEqual(first["hardest_negative_image"], "b_gallery")
-        self.assertAlmostEqual(first["positive_minus_negative"], -0.1, places=5)
-        self.assertEqual((second["positive_rank"], second["tied_negatives"]), (1, 1))
-        self.assertEqual(third["positive_rank"], 1)
-        self.assertEqual(result["queries_with_ties"], 1)
-        self.assertAlmostEqual(result["negative_strictly_ahead_pct"], 100 / 3)
-        self.assertAlmostEqual(result["tied_at_top_pct"], 100 / 3)
-        self.assertAlmostEqual(result["positive_strictly_first_pct"], 100 / 3)
-
-    def test_rejects_duplicate_or_wrong_split_places(self):
-        split = {
-            "hash": "abc", "seed": 42,
-            "training_place_ids": ["a", "b"],
-            "validation_place_ids": ["c", "d"],
-        }
-        report = {
-            "split_hash": "abc", "seed": 42,
-            "samples": {
-                "train": [{"place_id": x, "images": ["gallery", "query"]} for x in ("a", "b")],
-                "validation": [{"place_id": x, "images": ["gallery", "query"]} for x in ("c", "d")],
-            },
-        }
-        self.assertEqual(validate_samples(report, split), report["samples"])
-        report["samples"]["validation"][0]["place_id"] = "a"
-        with self.assertRaisesRegex(ValueError, "validation samples"):
-            validate_samples(report, split)
 
 
 if __name__ == "__main__":

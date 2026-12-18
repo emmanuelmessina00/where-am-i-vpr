@@ -40,6 +40,7 @@ def loss_margin(args):
 def contrastive_loss(
     descriptors, labels, margin=None, *, loss="euclidean", return_pair_stats=False,
     negative_mining="none", hard_negatives=5, coordinates=None, negative_exclusion_meters=25.0,
+    return_mining_stats=False,
 ):
     """Average positive and negative terms; optionally return detached similarity totals."""
     if descriptors.ndim != 2 or labels.ndim != 1:
@@ -53,6 +54,8 @@ def contrastive_loss(
     validate_loss_margin(loss, margin)
     if negative_mining not in {"none", "hard", "distance", "topk"} or hard_negatives < 1:
         raise ValueError("Invalid negative mining mode or hard-negative count.")
+    if return_mining_stats and not return_pair_stats:
+        raise ValueError("Mining diagnostics require return_pair_stats=True.")
 
     # pdist returns the strict upper triangle in the same order as triu_indices.
     row, col = torch.triu_indices(len(labels), len(labels), offset=1, device=labels.device)
@@ -67,9 +70,9 @@ def contrastive_loss(
         descriptors = descriptors.float()
     descriptors = F.normalize(descriptors, p=2, dim=1)
     selected_negatives = None
-    if negative_mining in {"hard", "distance", "topk"}:
+    if negative_mining in {"hard", "distance", "topk"} or return_mining_stats:
         eligible = labels[:, None].ne(labels[None, :])
-    if negative_mining in {"distance", "topk"}:
+    if negative_mining in {"distance", "topk"} or return_mining_stats:
         if coordinates is None or coordinates.shape != (len(labels), 2):
             raise ValueError(
                 "Distance-based mining requires latitude and longitude for every image."
@@ -91,7 +94,9 @@ def contrastive_loss(
             * torch.sin(delta_longitude / 2).square()
         ).clamp(0, 1)
         distances_m = 2 * 6371000.0 * torch.asin(torch.sqrt(haversine))
-        eligible &= distances_m > negative_exclusion_meters
+        nearby_negatives = eligible & (distances_m <= negative_exclusion_meters)
+        if negative_mining in {"distance", "topk"}:
+            eligible &= ~nearby_negatives
     if negative_mining in {"hard", "distance", "topk"}:
         if not eligible.any(dim=1).all():
             raise ValueError("At least one image has no eligible negatives after filtering.")
@@ -139,6 +144,38 @@ def contrastive_loss(
             "negative_similarity_sum": similarities[negative_mask].sum(),
             "negative_pair_count": negative_mask.sum(),
         }
+        if return_mining_stats:
+            diagnostic_pairs = (
+                torch.where(eligible) if selected_negatives is None else selected_negatives
+            )
+            selected_left = descriptors.detach()[diagnostic_pairs[0]]
+            selected_right = descriptors.detach()[diagnostic_pairs[1]]
+            selected_similarities = (selected_left * selected_right).sum(dim=1)
+            selected_distances = torch.linalg.vector_norm(selected_left - selected_right, dim=1)
+            active_count = (
+                (negative_distances.detach() < margin).sum() if loss == "euclidean"
+                else (negative_scores.detach() > margin).sum()
+            )
+            if selected_negatives is None:
+                active_count *= 2
+            scale = 0.5 if loss == "euclidean" else 1.0
+            stats.update({
+                "candidate_negative_count": negative_mask.sum() * 2,
+                "within_exclusion_distance_count": nearby_negatives.sum(),
+                "excluded_negative_count": (
+                    nearby_negatives.sum() if negative_mining in {"distance", "topk"}
+                    else torch.zeros((), dtype=torch.int64, device=labels.device)
+                ),
+                "eligible_negative_count": eligible.sum(),
+                "selected_negative_count": torch.tensor(
+                    len(selected_similarities), dtype=torch.int64, device=labels.device
+                ),
+                "active_negative_count": active_count,
+                "selected_negative_similarity_sum": selected_similarities.to(torch.float64).sum(),
+                "selected_negative_distance_sum": selected_distances.to(torch.float64).sum(),
+                "positive_loss_sum": (positive_loss.detach() * scale).to(torch.float64),
+                "negative_loss_sum": (negative_loss.detach() * scale).to(torch.float64),
+            })
     return value, stats
 
 

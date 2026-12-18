@@ -129,7 +129,8 @@ resuming. Different settings require a new output directory. The recorded
 pairs in the batch, not only the selected hard negatives.
 
 To measure the contribution of the two mining operations, run the same
-configuration with four mining modes:
+configuration with four mining modes (or use
+`bash/run_negative_mining_ablation.sh`, which enables diagnostics):
 
 | `--negative-mining` | Hard-negative selection | 25 m geographic exclusion |
 |---|---:|---:|
@@ -160,6 +161,19 @@ negative pairs. These describe the training batches processed during the
 epoch, while model weights are changing; they are not validation metrics.
 When resuming an older run, earlier entries remain unchanged and do not gain
 statistics retroactively.
+
+With `--mining-diagnostics`, each epoch also records
+`negative_mining_diagnostics`: the counts and fractions of candidate negatives
+within the geographic threshold, actually excluded, eligible, selected, and
+active (inside the loss margin); selected-negative mean cosine similarity and
+Euclidean descriptor distance; and mean positive and negative loss terms.
+Counts use directed image pairs in every mode; fractions use all candidate
+negative pairs as denominator, except the active fraction, which uses selected
+negatives. The within-threshold count is measured even when filtering is off;
+the excluded count is then zero. Similarity and distance means are weighted by
+selected pairs; loss terms are averaged over training steps and include the
+Euclidean loss's 0.5 factor. These statistics require valid GSV-XS coordinates
+even in `none` and `hard` modes and only cover epochs run with the flag enabled.
 
 Checkpoints contain model, optimizer, scaler, RNG, epoch, split, aggregation
 configuration and loss metadata.

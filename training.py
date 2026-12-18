@@ -186,7 +186,7 @@ def train(args, device):
     )
     dataset_options = (
         {"include_coordinates": True}
-        if args.negative_mining in {"distance", "topk"}
+        if args.negative_mining in {"distance", "topk"} or args.mining_diagnostics
         else {}
     )
     training_dataset = PlaceDataset(
@@ -302,6 +302,7 @@ def train(args, device):
             "negative_similarity_sum": torch.zeros((), dtype=torch.float64, device=device),
             "negative_pair_count": torch.zeros((), dtype=torch.int64, device=device),
         }
+        mining_totals = {}
         for batch in training_loader:
             images, labels = batch[:2]
             coordinates = batch[2].flatten(0, 1).to(device, non_blocking=True) if len(batch) == 3 else None
@@ -318,9 +319,17 @@ def train(args, device):
                 descriptors, labels, margin, loss=args.loss, return_pair_stats=True,
                 negative_mining=args.negative_mining, hard_negatives=args.hard_negatives,
                 coordinates=coordinates, negative_exclusion_meters=args.negative_exclusion_meters,
+                return_mining_stats=args.mining_diagnostics,
             )
             for name in pair_totals:
                 pair_totals[name] += pair_stats[name]
+            if args.mining_diagnostics:
+                for name, value in pair_stats.items():
+                    if name not in pair_totals:
+                        if name not in mining_totals:
+                            mining_totals[name] = value.clone()
+                        else:
+                            mining_totals[name] += value
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()
@@ -344,17 +353,33 @@ def train(args, device):
                 similarity_stats[f"{pair_type}_similarity_sum"]
                 / similarity_stats[f"{pair_type}_pair_count"]
             )
-        history.append(
-            {
-                "epoch": epoch,
-                "mean_train_loss": mean_loss,
-                "train_pair_similarity": similarity_stats,
-                "validation_R@1": val_recalls[0],
-                "validation_R@5": val_recalls[1],
-                "validation_R@10": val_recalls[2],
-                "validation_R@20": val_recalls[3],
-            }
-        )
+        entry = {
+            "epoch": epoch,
+            "mean_train_loss": mean_loss,
+            "train_pair_similarity": similarity_stats,
+            "validation_R@1": val_recalls[0],
+            "validation_R@5": val_recalls[1],
+            "validation_R@10": val_recalls[2],
+            "validation_R@20": val_recalls[3],
+        }
+        if args.mining_diagnostics:
+            diagnostics = {name: total.item() for name, total in mining_totals.items()}
+            candidates = diagnostics["candidate_negative_count"]
+            selected = diagnostics["selected_negative_count"]
+            diagnostics.update({
+                "exclusion_threshold_m": args.negative_exclusion_meters,
+                "within_exclusion_distance_fraction": diagnostics["within_exclusion_distance_count"] / candidates,
+                "excluded_negative_fraction": diagnostics["excluded_negative_count"] / candidates,
+                "eligible_negative_fraction": diagnostics["eligible_negative_count"] / candidates,
+                "selected_negative_fraction": selected / candidates,
+                "active_negative_fraction": diagnostics["active_negative_count"] / selected,
+                "mean_selected_negative_similarity": diagnostics["selected_negative_similarity_sum"] / selected,
+                "mean_selected_negative_distance": diagnostics["selected_negative_distance_sum"] / selected,
+                "mean_positive_loss": diagnostics["positive_loss_sum"] / steps,
+                "mean_negative_loss": diagnostics["negative_loss_sum"] / steps,
+            })
+            entry["negative_mining_diagnostics"] = diagnostics
+        history.append(entry)
         print(
             f"Epoch {epoch}/{args.epochs}: loss={mean_loss:.4f}, "
             f"validation R@1/R@5/R@10/R@20={val_recalls}"

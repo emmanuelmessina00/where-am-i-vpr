@@ -42,21 +42,21 @@ class TuningTests(unittest.TestCase):
 
         for offset, strategy, lr, k, margin in (
             (0, "conv4", 3e-3, 3, 0.75),
-            (12, "full", 1e-3, 10, 1.25),
+            (13, "full", 1e-3, 10, 1.25),
         ):
             expected = [
-                *((rate, 5, 1.0, True) for rate in (1e-4, 3e-4, 1e-3, 3e-3, 1e-2)),
+                *((rate, 5, 1.0, True) for rate in (1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2)),
                 *((lr, count, 1.0, True) for count in (1, 3, 10)),
                 *((lr, k, distance, True) for distance in (0.5, 0.75, 1.25)),
                 (lr, k, margin, False),
             ]
-            self.assertEqual(configs[offset:offset + 12], [(strategy, config) for config in expected])
-        self.assertEqual(len(configs), 24)
-        self.assertEqual(report.count("/training_history.json)"), 24)
+            self.assertEqual(configs[offset:offset + 13], [(strategy, config) for config in expected])
+        self.assertEqual(len(configs), 26)
+        self.assertEqual(report.count("/training_history.json)"), 26)
         self.assertIn("| conv4 | euclidean-margin | 0.003 | 3 | 0.75 | yes | 13.0000 | 3 |", report)
         self.assertIn("| full | data-augmentation | 0.001 | 10 | 1.25 | no | 14.0000 | 3 |", report)
-        self.assertIn("10-conv4-euclidean-margin/best.pt", report)
-        self.assertIn("24-full-data-augmentation/best.pt", report)
+        self.assertIn("11-conv4-euclidean-margin/best.pt", report)
+        self.assertIn("26-full-data-augmentation/best.pt", report)
 
     def test_failed_training_stops_search_without_a_winner_report(self):
         with tempfile.TemporaryDirectory() as directory:

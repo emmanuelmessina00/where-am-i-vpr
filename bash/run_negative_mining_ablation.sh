@@ -34,6 +34,7 @@ COMMON_ARGS=(
     --no-data-augmentation
     --hard-negatives 1
     --negative-exclusion-meters 25
+    --mining-diagnostics
     --euclidean-margin 1.25
     --epochs 6
     --steps-per-epoch 1000

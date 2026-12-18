@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 TRAIN_DIR="${1:-$PROJECT_DIR/data/gsv_xs/train}"
 OUTPUT_DIR="${2:-$PROJECT_DIR/artifacts/negative_mining_ablation}"
-PYTHON="${PYTHON:-python}"
+PYTHON="${PYTHON:-.venv/bin/python}"
 
 if [[ ! -d "$TRAIN_DIR" ]]; then
     echo "Training directory does not exist: $TRAIN_DIR" >&2
@@ -42,7 +42,7 @@ COMMON_ARGS=(
     --min-images-per-place 4
     --val-fraction 0.1
     --eval-batch-size 64
-    --num-workers 2
+    --num-workers 8
     --weight-decay 0.0001
     --seed 42
 )

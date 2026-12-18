@@ -30,7 +30,7 @@ FIXED_OPTIONS = {
     "min-images-per-place": 4,
     "val-fraction": 0.1,
     "eval-batch-size": 64,
-    "num-workers": 2,
+    "num-workers": 8,
     "weight-decay": 1e-4,
     "seed": 42,
 }

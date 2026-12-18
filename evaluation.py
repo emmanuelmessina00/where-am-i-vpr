@@ -1,5 +1,4 @@
 """Descriptor extraction and recall evaluation."""
-
 import random
 
 import numpy as np
@@ -17,7 +16,7 @@ from datasets.transforms import IMAGE_SUFFIXES, make_transform
 
 RECALL_VALUES = (1, 5, 10, 20)
 
-
+# Extract L2-normalized descriptors in inference mode (FP16 on CUDA)
 def extract_descriptors(model, paths, device, batch_size, num_workers):
     loader = DataLoader(
         PathDataset(paths, make_transform()),
@@ -50,8 +49,7 @@ def recall_at_n(
     query_paths,
     threshold,
 ):
-    if len(database_paths) == 0 or len(query_paths) == 0:
-        raise ValueError("Recall evaluation requires non-empty database and query sets.")
+    # Geographic positives within threshold; cosine similarity ranks candidates.
     neighbors = NearestNeighbors(n_jobs=-1)
     neighbors.fit(coordinates_from_paths(database_paths))
     positives = neighbors.radius_neighbors(
@@ -85,7 +83,7 @@ def recall_at_n(
         "positive_distance_threshold_m": threshold,
     }
 
-
+# Evaluate all test benchmarks (SF-XS, Tokyo-XS, SVOX).
 def evaluate_benchmarks(model, data_root, device, args):
     results = {}
     for dataset_name, database_folder, query_sets in benchmark_sets(data_root):
@@ -94,8 +92,7 @@ def evaluate_benchmarks(model, data_root, device, args):
             for path in database_folder.rglob("*")
             if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
         )
-        if not database_paths:
-            raise FileNotFoundError(f"No images found under {database_folder}")
+
         database_descriptors = extract_descriptors(
             model, database_paths, device, args.eval_batch_size, args.num_workers
         )
@@ -106,8 +103,7 @@ def evaluate_benchmarks(model, data_root, device, args):
                 for path in query_folder.rglob("*")
                 if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
             )
-            if not query_paths:
-                raise FileNotFoundError(f"No images found under {query_folder}")
+
             query_descriptors = extract_descriptors(
                 model, query_paths, device, args.eval_batch_size, args.num_workers
             )
@@ -122,7 +118,7 @@ def evaluate_benchmarks(model, data_root, device, args):
             print(f"{dataset_name} / {subset_name}: {metrics}")
     return results
 
-
+# Compute GSV-XS validation Recall@N on sampled gallery/query pairs.
 def validation_recall(model, places, validation_ids, device, args):
     rng = random.Random(args.seed)
     gallery_paths, query_paths = [], []

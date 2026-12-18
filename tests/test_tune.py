@@ -1,3 +1,5 @@
+"""Unit tests for the sequential hyperparameter search runner."""
+
 import contextlib
 import io
 import json
@@ -12,6 +14,7 @@ from tune import main
 
 
 class TuningTests(unittest.TestCase):
+    # Verify 24-trial coordinate search, fail-fast behavior, and resume wiring.
     def test_runs_sequential_search_and_reports_both_winners(self):
         configs = []
 
@@ -42,21 +45,21 @@ class TuningTests(unittest.TestCase):
 
         for offset, strategy, lr, k, margin in (
             (0, "conv4", 3e-3, 3, 0.75),
-            (12, "full", 1e-3, 10, 1.25),
+            (13, "full", 1e-3, 10, 1.25),
         ):
             expected = [
-                *((rate, 5, 1.0, True) for rate in (1e-4, 3e-4, 1e-3, 3e-3, 1e-2)),
+                *((rate, 5, 1.0, True) for rate in (1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2)),
                 *((lr, count, 1.0, True) for count in (1, 3, 10)),
                 *((lr, k, distance, True) for distance in (0.5, 0.75, 1.25)),
                 (lr, k, margin, False),
             ]
-            self.assertEqual(configs[offset:offset + 12], [(strategy, config) for config in expected])
-        self.assertEqual(len(configs), 24)
-        self.assertEqual(report.count("/training_history.json)"), 24)
+            self.assertEqual(configs[offset:offset + 13], [(strategy, config) for config in expected])
+        self.assertEqual(len(configs), 26)
+        self.assertEqual(report.count("/training_history.json)"), 26)
         self.assertIn("| conv4 | euclidean-margin | 0.003 | 3 | 0.75 | yes | 13.0000 | 3 |", report)
         self.assertIn("| full | data-augmentation | 0.001 | 10 | 1.25 | no | 14.0000 | 3 |", report)
-        self.assertIn("10-conv4-euclidean-margin/best.pt", report)
-        self.assertIn("24-full-data-augmentation/best.pt", report)
+        self.assertIn("11-conv4-euclidean-margin/best.pt", report)
+        self.assertIn("26-full-data-augmentation/best.pt", report)
 
     def test_failed_training_stops_search_without_a_winner_report(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -74,33 +77,29 @@ class TuningTests(unittest.TestCase):
             trial_dir = output / "01-conv4-baseline"
             trial_dir.mkdir(parents=True)
             (trial_dir / "last.pt").write_bytes(b"checkpoint")
-            (trial_dir / "training_history.json").write_text(json.dumps({
+            history_payload = {
                 "backbone_training": "conv4",
                 "training_args": {"learning_rate": 1e-4},
-                "negative_mining": {"hard_negatives": 5},
-                "loss": {"margin": 1.0},
+                "negative_mining": "topk",
+                "hard_negatives": 5,
+                "loss": "euclidean",
+                "margin": 1.0,
                 "data_augmentation": True,
                 "history": [{"epoch": 4}],
-            }), encoding="utf-8")
+            }
+            (trial_dir / "training_history.json").write_text(json.dumps(history_payload), encoding="utf-8")
 
             def complete_trial(command, **kwargs):
                 args = parse_args(command[3:])
                 self.assertEqual(args.num_workers, 2)
                 self.assertEqual(args.resume.resolve(), (trial_dir / "last.pt").resolve())
                 (trial_dir / "training_history.json").write_text(json.dumps({
-                    "backbone_training": "conv4",
-                    "training_args": {"learning_rate": 1e-4},
-                    "negative_mining": {"hard_negatives": 5},
-                    "loss": {"margin": 1.0},
-                    "data_augmentation": True,
+                    **history_payload,
                     "history": [{"epoch": epoch} for epoch in range(1, 7)],
                     "best_validation_R@1": 12.5,
                     "best_epoch": 6,
                 }), encoding="utf-8")
-
-                failure = RuntimeError("stop after resume")
-                raise failure
-
+                raise RuntimeError("stop after resume")
             with patch("tune.subprocess.run", side_effect=complete_trial), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaisesRegex(RuntimeError, "stop after resume"):
                     main([

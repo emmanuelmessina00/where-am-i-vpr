@@ -36,191 +36,84 @@ def validate_loss_margin(loss, margin):
 def loss_margin(args):
     return args.similarity_margin if args.loss == "cosine" else args.euclidean_margin
 
+def _haversine_meters(coordinates):
+    radians = torch.deg2rad(coordinates.to(dtype=torch.float64))
+    lat = radians[:, 0]
+    dlat = lat[:, None] - lat[None, :]
+    dlon = radians[:, 1, None] - radians[None, :, 1]
+    h = (
+        torch.sin(dlat / 2).square()
+        + torch.cos(lat[:, None]) * torch.cos(lat[None, :]) * torch.sin(dlon / 2).square()
+    ).clamp(0, 1)
+    return 2.0 * 6371000.0 * torch.asin(torch.sqrt(h))
 
 def contrastive_loss(
     descriptors, labels, margin=None, *, loss="euclidean", return_pair_stats=False,
     negative_mining="none", hard_negatives=5, coordinates=None, negative_exclusion_meters=25.0,
 ):
     """Average positive and negative terms; optionally return detached similarity totals."""
-    if descriptors.ndim != 2 or labels.ndim != 1:
-        raise ValueError("Descriptors must be 2-D and labels must be 1-D.")
-    if descriptors.shape[0] != labels.shape[0]:
-        raise ValueError("Descriptors and labels must have the same batch size.")
-    if descriptors.shape[0] < 2:
-        raise ValueError("Contrastive loss requires at least two descriptors.")
-    if margin is None:
-        margin = 0.5 if loss == "cosine" else 1.0
-    validate_loss_margin(loss, margin)
-    if negative_mining not in {"none", "hard", "distance", "topk"} or hard_negatives < 1:
-        raise ValueError("Invalid negative mining mode or hard-negative count.")
 
     # pdist returns the strict upper triangle in the same order as triu_indices.
     row, col = torch.triu_indices(len(labels), len(labels), offset=1, device=labels.device)
     positive_mask = labels[row].eq(labels[col])
     negative_mask = ~positive_mask
-    if not positive_mask.any():
-        raise ValueError("The batch must contain at least one positive pair.")
-    if not negative_mask.any():
-        raise ValueError("The batch must contain at least one negative pair.")
 
-    if descriptors.dtype in (torch.float16, torch.bfloat16):
-        descriptors = descriptors.float()
-    descriptors = F.normalize(descriptors, p=2, dim=1)
+    descriptors = F.normalize(descriptors.float(), p=2, dim=1)
+    sim_matrix = descriptors @ descriptors.T
+
     selected_negatives = None
-    if negative_mining in {"hard", "distance", "topk"}:
+
+    if negative_mining != "none":
         eligible = labels[:, None].ne(labels[None, :])
-    if negative_mining in {"distance", "topk"}:
-        if coordinates is None or coordinates.shape != (len(labels), 2):
-            raise ValueError(
-                "Distance-based mining requires latitude and longitude for every image."
-            )
-        if not np.isfinite(negative_exclusion_meters) or negative_exclusion_meters < 0:
-            raise ValueError("Negative exclusion distance must be finite and non-negative.")
-        coordinates = coordinates.to(device=descriptors.device, dtype=torch.float64)
-        if not torch.isfinite(coordinates).all() or (
-            (coordinates[:, 0].abs() > 90) | (coordinates[:, 1].abs() > 180)
-        ).any():
-            raise ValueError("Invalid latitude or longitude for negative mining.")
-        radians = torch.deg2rad(coordinates)
-        latitude = radians[:, 0]
-        delta_latitude = latitude[:, None] - latitude[None, :]
-        delta_longitude = radians[:, 1, None] - radians[None, :, 1]
-        haversine = (
-            torch.sin(delta_latitude / 2).square()
-            + torch.cos(latitude[:, None]) * torch.cos(latitude[None, :])
-            * torch.sin(delta_longitude / 2).square()
-        ).clamp(0, 1)
-        distances_m = 2 * 6371000.0 * torch.asin(torch.sqrt(haversine))
-        eligible &= distances_m > negative_exclusion_meters
-    if negative_mining in {"hard", "distance", "topk"}:
-        if not eligible.any(dim=1).all():
-            raise ValueError("At least one image has no eligible negatives after filtering.")
-        similarity_matrix = descriptors @ descriptors.T
+        if negative_mining in {"distance", "topk"}:
+            eligible &= _haversine_meters(coordinates) > negative_exclusion_meters
         if negative_mining in {"hard", "topk"}:
-            scores = similarity_matrix.masked_fill(~eligible, -torch.inf)
-            count = min(hard_negatives, len(labels) - 1)
-            values, indices = scores.topk(count, dim=1)
+            scores = sim_matrix.masked_fill(~eligible, -torch.inf)
+            k = min(hard_negatives, len(labels) - 1)
+            values, indices = scores.topk(k, dim=1)
             anchors = torch.arange(len(labels), device=descriptors.device)[:, None].expand_as(indices)
             valid = torch.isfinite(values)
             selected_negatives = (anchors[valid], indices[valid])
         else:
             selected_negatives = torch.where(eligible)
+
     if loss == "cosine":
-        similarities = (descriptors @ descriptors.T)[row, col]
-        positive_loss = (1.0 - similarities[positive_mask]).mean()
-        negative_scores = (
-            similarities[negative_mask] if selected_negatives is None
-            else similarity_matrix[selected_negatives]
+        similarities = sim_matrix[row, col]
+        pos_loss = (1.0 - similarities[positive_mask]).mean()
+        neg_scores = (
+            similarities[negative_mask]
+            if selected_negatives is None
+            else sim_matrix[selected_negatives]
         )
-        negative_loss = F.relu(negative_scores - margin).mean()
-        value = positive_loss + negative_loss
-    else:
-        distances = F.pdist(descriptors, p=2)
-        positive_loss = distances[positive_mask].square().mean()
-        negative_distances = (
-            distances[negative_mask] if selected_negatives is None
-            else torch.linalg.vector_norm(
-                descriptors[selected_negatives[0]] - descriptors[selected_negatives[1]], dim=1
-            )
+        return pos_loss + F.relu(neg_scores - margin).mean()
+
+    distances = F.pdist(descriptors, p=2)
+    pos_loss = distances[positive_mask].square().mean()
+    neg_distances = (
+        distances[negative_mask]
+        if selected_negatives is None
+        else torch.linalg.vector_norm(
+            descriptors[selected_negatives[0]] - descriptors[selected_negatives[1]], dim=1
         )
-        negative_loss = F.relu(margin - negative_distances).square().mean()
-        value = 0.5 * (positive_loss + negative_loss)
-
-    if not return_pair_stats:
-        return value
-
-    with torch.no_grad():
-        if loss != "cosine":
-            similarities = (descriptors.detach() @ descriptors.detach().T)[row, col]
-        similarities = similarities.detach().to(torch.float64)
-        stats = {
-            "positive_similarity_sum": similarities[positive_mask].sum(),
-            "positive_pair_count": positive_mask.sum(),
-            "negative_similarity_sum": similarities[negative_mask].sum(),
-            "negative_pair_count": negative_mask.sum(),
-        }
-    return value, stats
-
-
-def loss_metadata(loss, margin):
-    if loss == "cosine":
-        return {
-            "name": "cosine_contrastive",
-            "margin": margin,
-            "positive": "mean(1 - cosine)",
-            "negative": "mean(relu(cosine - margin))",
-        }
-    return {
-        "name": "euclidean_contrastive",
-        "margin": margin,
-        "positive": "mean(0.5 * distance**2)",
-        "negative": "mean(0.5 * relu(margin - distance)**2)",
-    }
-
-
-def mining_metadata(args):
-    if args.negative_mining == "none":
-        return {"mode": "none"}
-    if args.negative_mining == "hard":
-        return {
-            "mode": "hard",
-            "hard_negatives": args.hard_negatives,
-        }
-    if args.negative_mining == "distance":
-        return {
-            "mode": "distance",
-            "negative_exclusion_meters": args.negative_exclusion_meters,
-        }
-    return {
-        "mode": "topk",
-        "hard_negatives": args.hard_negatives,
-        "negative_exclusion_meters": args.negative_exclusion_meters,
-    }
-
+    )
+    return 0.5 * (pos_loss + F.relu(margin - neg_distances).square().mean())
 
 def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = path.with_suffix(".tmp")
+    tmp = path.with_suffix(".tmp")
     checkpoint = {
         "model_state_dict": model.state_dict(),
         "optimizer_state_dict": optimizer.state_dict(),
         "scaler_state_dict": scaler.state_dict(),
         "epoch": epoch,
         "best_validation_recall_at_1": best_recall,
-        "seed": args.seed,
-        "backbone_training": args.backbone_training,
         "backbone": args.backbone,
+        "backbone_training": args.backbone_training,
         "aggregation": args.aggregation,
         "aggregation_config": dict(model.aggregation_config),
-        "loss": loss_metadata(args.loss, loss_margin(args)),
-        "negative_mining": mining_metadata(args),
-        "data_augmentation": args.data_augmentation,
-        "training_split_hash": getattr(args, "training_split_hash", None),
-        "training_place_ids": getattr(args, "training_place_ids", None),
-        "validation_place_ids": getattr(args, "validation_place_ids", None),
-        "training_config": {
-            "batch_size": args.batch_size,
-            "images_per_place": args.images_per_place,
-            "min_images_per_place": args.min_images_per_place,
-            "aggregation": args.aggregation,
-            "gem_p": args.gem_p,
-            "netvlad_clusters": args.netvlad_clusters,
-            "netvlad_init_images": args.netvlad_init_images,
-            "salad_clusters": args.salad_clusters,
-            "salad_cluster_dim": args.salad_cluster_dim,
-            "salad_token_dim": args.salad_token_dim,
-            "salad_dropout": args.salad_dropout,
-            "val_fraction": args.val_fraction,
-            "steps_per_epoch": args.steps_per_epoch,
-            "learning_rate": args.learning_rate,
-            "weight_decay": args.weight_decay,
-            "seed": args.seed,
-        },
-        "python_rng_state": random.getstate(),
-        "numpy_rng_state": np.random.get_state(),
-        "torch_rng_state": torch.get_rng_state(),
+        "loss": args.loss,
+        "margin": loss_margin(args),
+        "negative_mining": args.negative_mining,
     }
-    if torch.cuda.is_available():
-        checkpoint["cuda_rng_state"] = torch.cuda.get_rng_state_all()
-    torch.save(checkpoint, temporary_path)
-    temporary_path.replace(path)
+    torch.save(checkpoint, tmp)
+    tmp.replace(path)

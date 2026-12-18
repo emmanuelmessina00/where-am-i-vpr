@@ -61,11 +61,21 @@ def _run_trial(directory, strategy, stage, config, train_dir):
             "euclidean_margin": config["euclidean-margin"],
             "data_augmentation": config["data-augmentation"],
         }
+        mining = existing_history.get("negative_mining")
+        loss_field = existing_history.get("loss")
         actual = {
             "backbone": existing_history.get("backbone_training"),
             "learning_rate": existing_history.get("training_args", {}).get("learning_rate"),
-            "hard_negatives": existing_history.get("negative_mining", {}).get("hard_negatives"),
-            "euclidean_margin": existing_history.get("loss", {}).get("margin"),
+            "hard_negatives": (
+                mining.get("hard_negatives")
+                if isinstance(mining, dict)
+                else existing_history.get("hard_negatives")
+            ),
+            "euclidean_margin": (
+                loss_field.get("margin")
+                if isinstance(loss_field, dict)
+                else existing_history.get("margin")
+            ),
             "data_augmentation": existing_history.get("data_augmentation", True),
         }
         if actual != expected:

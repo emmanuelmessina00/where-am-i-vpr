@@ -38,6 +38,7 @@ FIXED_OPTIONS = {
     "loss": "euclidean",
     "negative-mining": "topk",
     "negative-exclusion-meters": 25,
+    "split-exclusion-meters": 25,
     "epochs": 6,
     "steps-per-epoch": 1000,
     "batch-size": 32,
@@ -76,6 +77,7 @@ def _run_trial(directory, strategy, stage, config, train_dir, aggregation):
             "hard_negatives": config["hard-negatives"],
             "euclidean_margin": config["euclidean-margin"],
             "data_augmentation": config["data-augmentation"],
+            "split_exclusion_meters": FIXED_OPTIONS["split-exclusion-meters"],
         }
         actual = {
             "backbone": existing_history.get("backbone_training"),
@@ -84,6 +86,7 @@ def _run_trial(directory, strategy, stage, config, train_dir, aggregation):
             "hard_negatives": existing_history.get("negative_mining", {}).get("hard_negatives"),
             "euclidean_margin": existing_history.get("loss", {}).get("margin"),
             "data_augmentation": existing_history.get("data_augmentation", True),
+            "split_exclusion_meters": existing_history.get("training_args", {}).get("split_exclusion_meters"),
         }
         for name in AGGREGATION_SEARCH_SPACE[aggregation]:
             key = name.replace("-", "_")
@@ -169,6 +172,10 @@ def main(argv=None):
         "--aggregation", choices=tuple(AGGREGATION_SEARCH_SPACE), default="avg",
         help="aggregation layer to tune (default: avg/GAP)",
     )
+    parser.add_argument(
+        "--strategies", nargs="+", choices=STRATEGIES, default=STRATEGIES,
+        help="fine-tuning strategies to search (default: conv4 full)",
+    )
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/tuning"),
                         help="directory for trial artifacts and report.md; existing trials are reused or resumed")
@@ -198,7 +205,7 @@ def main(argv=None):
         trials.append(trial)
         return trial
 
-    for strategy in STRATEGIES:
+    for strategy in args.strategies:
         winner = run(strategy, "baseline", defaults)
         for stage, values in search_space.items():
             incumbent = winner

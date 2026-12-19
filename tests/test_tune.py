@@ -21,6 +21,7 @@ class TuningTests(unittest.TestCase):
             self.assertEqual((args.mode, args.aggregation, args.loss), ("train", "avg", "euclidean"))
             self.assertEqual((args.epochs, args.steps_per_epoch, args.seed), (6, 1000, 42))
             self.assertEqual((args.negative_mining, args.negative_exclusion_meters), ("topk", 25))
+            self.assertEqual(args.split_exclusion_meters, 25)
             self.assertIsNone(args.resume)
             config = (args.learning_rate, args.hard_negatives, args.euclidean_margin, args.data_augmentation)
             configs.append((args.backbone_training, config))
@@ -57,6 +58,42 @@ class TuningTests(unittest.TestCase):
         self.assertIn("| full | data-augmentation | 0.001 | 10 | 1.25 | no | 14.0000 | 3 |", report)
         self.assertIn("10-conv4-euclidean-margin/best.pt", report)
         self.assertIn("24-full-data-augmentation/best.pt", report)
+
+    def test_strategies_option_searches_only_the_chosen_strategy(self):
+        strategies = []
+
+        def fake_training(command, **kwargs):
+            args = parse_args(command[3:])
+            strategies.append(args.backbone_training)
+            args.output_dir.mkdir()
+            (args.output_dir / "training_history.json").write_text(
+                json.dumps({"best_validation_R@1": 1.0, "best_epoch": 1}), encoding="utf-8"
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "search"
+            with patch("tune.subprocess.run", side_effect=fake_training), contextlib.redirect_stdout(io.StringIO()):
+                main(["--train-dir", directory, "--output-dir", str(output), "--strategies", "full"])
+            self.assertTrue((output / "01-full-baseline").is_dir())
+        self.assertEqual(strategies, ["full"] * 12)
+
+    def test_refuses_trial_made_with_the_old_split(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "search"
+            trial_dir = output / "01-conv4-baseline"
+            trial_dir.mkdir(parents=True)
+            (trial_dir / "training_history.json").write_text(json.dumps({
+                "backbone_training": "conv4",
+                "training_args": {"learning_rate": 1e-4},
+                "negative_mining": {"hard_negatives": 5},
+                "loss": {"margin": 1.0},
+                "data_augmentation": True,
+                "history": [{"epoch": epoch} for epoch in range(1, 7)],
+            }), encoding="utf-8")
+            with patch("tune.subprocess.run") as run, contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(ValueError, "belongs to a different trial"):
+                    main(["--train-dir", directory, "--output-dir", str(output)])
+            run.assert_not_called()
 
     def test_failed_training_stops_search_without_a_winner_report(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -97,6 +134,7 @@ class TuningTests(unittest.TestCase):
                         "training_args": {
                             "learning_rate": args.learning_rate,
                             "netvlad_init_images": args.netvlad_init_images,
+                            "split_exclusion_meters": args.split_exclusion_meters,
                         },
                         "negative_mining": {"hard_negatives": args.hard_negatives},
                         "loss": {"margin": args.euclidean_margin},
@@ -136,7 +174,7 @@ class TuningTests(unittest.TestCase):
             (trial_dir / "last.pt").write_bytes(b"checkpoint")
             (trial_dir / "training_history.json").write_text(json.dumps({
                 "backbone_training": "conv4",
-                "training_args": {"learning_rate": 1e-4},
+                "training_args": {"learning_rate": 1e-4, "split_exclusion_meters": 25.0},
                 "negative_mining": {"hard_negatives": 5},
                 "loss": {"margin": 1.0},
                 "data_augmentation": True,
@@ -149,7 +187,7 @@ class TuningTests(unittest.TestCase):
                 self.assertEqual(args.resume.resolve(), (trial_dir / "last.pt").resolve())
                 (trial_dir / "training_history.json").write_text(json.dumps({
                     "backbone_training": "conv4",
-                    "training_args": {"learning_rate": 1e-4},
+                    "training_args": {"learning_rate": 1e-4, "split_exclusion_meters": 25.0},
                     "negative_mining": {"hard_negatives": 5},
                     "loss": {"margin": 1.0},
                     "data_augmentation": True,

@@ -21,9 +21,7 @@ def parse_args(argv=None):
     )
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
-    parser.add_argument(
-        "--split", type=Path, help="training split.json to reuse with --mode validate-frozen"
-    )
+    parser.add_argument("--split", type=Path, help="training split.json to reuse with --mode validate-frozen")
     parser.add_argument(
         "--checkpoint",
         type=Path,

@@ -52,6 +52,10 @@ def parse_args(argv=None):
         help="apply RandAugment to training images only",
     )
     parser.add_argument("--val-fraction", type=float, default=0.1)
+    parser.add_argument(
+        "--split-exclusion-meters", type=float, default=25.0,
+        help="move validation places within this distance of a training place to training (0 keeps the ID-only split)",
+    )
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument(

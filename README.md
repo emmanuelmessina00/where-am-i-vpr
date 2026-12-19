@@ -59,7 +59,9 @@ pooling of the same `conv4` feature map.
 
 ## Training
 
-Create a deterministic place-disjoint split and train one aggregation:
+Create a deterministic place-disjoint split and train one aggregation. Validation
+places with an image within 25 m of a training image (`--split-exclusion-meters`)
+are moved to training, so validation is also geographically separate from training.
 
 ```bash
 python main.py --mode train \

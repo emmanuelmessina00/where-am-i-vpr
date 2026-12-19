@@ -6,10 +6,11 @@ import random
 import numpy as np
 import torch
 import torch.nn.functional as F
-from sklearn.neighbors import NearestNeighbors
+from sklearn.neighbors import BallTree, NearestNeighbors
 from torch.utils.data import DataLoader
 
 from datasets.test_dataset import PathDataset, coordinates_from_paths
+from datasets.train_dataset import coordinates_from_gsv_path
 from datasets.transforms import make_transform
 from models import ResNetDescriptor
 
@@ -86,15 +87,39 @@ def split_hash(training_ids, validation_ids):
     return hashlib.sha256(payload.encode()).hexdigest()
 
 # --- Training, Split & Loss ---
-# split_places, initialize_netvlad, loss_margin, _haversine_meters, contrastive_loss
-def split_places(places, val_fraction, seed):
-    """Split grouped places deterministically into place-disjoint train and validation IDs."""
+# split_places, _places_near, initialize_netvlad, loss_margin, _haversine_meters, contrastive_loss
+def split_places(places, val_fraction, seed, exclusion_meters=0.0):
+    """Split places by ID, then move validation places near training places to training."""
     all_ids = sorted(places)
     shuffled_ids = np.random.default_rng(seed).permutation(all_ids)
     val_count = max(1, round(len(all_ids) * val_fraction))
     validation_ids = sorted(shuffled_ids[:val_count].tolist())
     training_ids = sorted(shuffled_ids[val_count:].tolist())
-    return training_ids, validation_ids
+    moved_count = 0
+    if exclusion_meters > 0:
+        # BallTree's haversine metric expects (latitude, longitude) in radians.
+        coordinates = {
+            place_id: np.radians([coordinates_from_gsv_path(path) for path in places[place_id]])
+            for place_id in all_ids
+        }
+        near_ids = _places_near(validation_ids, training_ids, coordinates, exclusion_meters)
+        # A moved place can be near another validation place, so check again against the moved ones.
+        while near_ids:
+            moved_count += len(near_ids)
+            training_ids = sorted(training_ids + near_ids)
+            validation_ids = [place_id for place_id in validation_ids if place_id not in near_ids]
+            near_ids = _places_near(validation_ids, near_ids, coordinates, exclusion_meters)
+    return training_ids, validation_ids, moved_count
+
+def _places_near(query_ids, reference_ids, coordinates, exclusion_meters):
+    """Return the query places with an image within exclusion_meters of a reference image."""
+    tree = BallTree(np.concatenate([coordinates[place_id] for place_id in reference_ids]), metric="haversine")
+    radius = exclusion_meters / 6371000.0  # Earth radius in meters, as in _haversine_meters
+    return [
+        place_id
+        for place_id in query_ids
+        if tree.query_radius(coordinates[place_id], r=radius, count_only=True).any()
+    ]
 
 def initialize_netvlad(model, places, training_ids, device, args):
     """Initialize NetVLAD centroids via k-means on local features from train places."""
@@ -353,6 +378,7 @@ def build_history_payload(model, current_loss, current_mining, history, best_epo
             "learning_rate": args.learning_rate,
             "weight_decay": args.weight_decay,
             "seed": args.seed,
+            "split_exclusion_meters": args.split_exclusion_meters,
             "backbone_training": args.backbone_training,
             "aggregation": args.aggregation,
             "netvlad_init_images": args.netvlad_init_images,

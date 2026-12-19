@@ -87,12 +87,18 @@ def train(args, device):
             previous_history = json.loads(history_path.read_text())
 
     places = group_gsv_images(args.train_dir, args.min_images_per_place)
-    training_ids, validation_ids = split_places(places, args.val_fraction, args.seed)
+    training_ids, validation_ids, moved_count = split_places(
+        places, args.val_fraction, args.seed, args.split_exclusion_meters
+    )
     args.training_split_hash = split_hash(training_ids, validation_ids)
 
     print(
         f"GSV-XS split: {len(training_ids)} train places, "
         f"{len(validation_ids)} validation places; split seed={args.seed}"
+    )
+    print(
+        f"Moved {moved_count} validation places within "
+        f"{args.split_exclusion_meters:g} m of a training place to training"
     )
 
     dataset_options = (
@@ -154,6 +160,8 @@ def train(args, device):
             "validation_places": len(validation_ids),
             "training_fraction": len(training_ids) / total_places,
             "validation_fraction": len(validation_ids) / total_places,
+            "split_exclusion_meters": args.split_exclusion_meters,
+            "moved_validation_places": moved_count,
             "training_place_ids": training_ids,
             "validation_place_ids": validation_ids,
         },

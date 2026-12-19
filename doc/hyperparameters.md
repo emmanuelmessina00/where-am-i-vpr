@@ -41,6 +41,7 @@ each aggregation is connected to the backbone.
 | `--epochs` | `3` | Total epoch target, including already completed epochs when resuming. |
 | `--steps-per-epoch` | `1000` | Maximum number of training steps per epoch. |
 | `--val-fraction` | `0.1` | Fraction of eligible places reserved for validation. The split is place-disjoint. |
+| `--split-exclusion-meters` | `25.0` | After the random place split, validation places with an image within this distance of a training image are moved to training, so validation is geographically separate from training. `0` gives the previous place-ID-only split. |
 | `--seed` | `42` | Seed for reproducibility, including the place split and image sampling. |
 
 For details on backbone modes, loss formulas, and model selection, see

@@ -16,7 +16,7 @@ from models.aggregators import GeM, NetVLAD, SALAD
 from models.resnet import ResNetDescriptor
 from parser import parse_args
 from training import train
-from utils import contrastive_loss, save_checkpoint, write_markdown_results
+from utils import contrastive_loss, save_checkpoint, split_places, write_markdown_results
 
 
 class AggregatorTests(unittest.TestCase):
@@ -168,6 +168,19 @@ class LossTests(unittest.TestCase):
         self.assertEqual(loss.item(), 0.5)
         loss.backward()
         self.assertTrue(torch.isfinite(descriptors.grad).all())
+
+
+class SplitTests(unittest.TestCase):
+    # Verify that validation places near a training place move to training.
+    def test_split_moves_validation_places_near_training_places(self):
+        # With seed 42 and val_fraction 2/3, "a" is in training and "b", "c" are in validation.
+        places = {
+            "a": ["@1@2@32@T@45.00000@7.00000@pano0@a@.jpg"],
+            "b": ["@1@2@32@T@45.00009@7.00000@pano1@b@.jpg"],  # about 10 m from "a"
+            "c": ["@1@2@32@T@46.00000@8.00000@pano2@c@.jpg"],  # far from both
+        }
+        self.assertEqual(split_places(places, 2 / 3, 42, 0), (["a"], ["b", "c"], 0))
+        self.assertEqual(split_places(places, 2 / 3, 42, 25), (["a", "b"], ["c"], 1))
 
 
 class InterfaceTests(unittest.TestCase):

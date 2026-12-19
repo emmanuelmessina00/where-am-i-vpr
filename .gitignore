@@ -223,4 +223,5 @@ __marimo__/
 data/
 log/
 experiments/
-artifacts/.idea/
+artifacts/
+.idea/

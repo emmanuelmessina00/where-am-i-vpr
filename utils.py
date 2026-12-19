@@ -14,7 +14,7 @@ from models import ResNetDescriptor
 
 
 # --- General & I/O ---
-# seed_everything, write_json, model_kwargs, frozen_baseline
+# seed_everything, write_json, model_kwargs, frozen_baseline, write_markdown_results
 
 def seed_everything(seed):
     """Set seed for reproducibility across common Python ML libraries."""
@@ -375,7 +375,7 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
     tmp.replace(path)
 
 # --- Evaluation ---
-# RECALL_VALUES, extract_descriptors, compute_recalls
+# RECALL_VALUES, extract_descriptors, recall_at_n
 
 RECALL_VALUES = (1, 5, 10, 20)
 

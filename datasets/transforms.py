@@ -9,7 +9,7 @@ MEAN = (0.485, 0.456, 0.406)
 STD = (0.229, 0.224, 0.225)
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 
-
+# Shared image preprocessing and recursive image discovery.
 def make_transform(training=False):
     steps = [transforms.Resize(IMAGE_SIZE, antialias=True)]
     if training:
@@ -20,13 +20,9 @@ def make_transform(training=False):
 
 def list_images(folder):
     folder = Path(folder)
-    if not folder.is_dir():
-        raise FileNotFoundError(f"Image folder does not exist: {folder}")
     paths = sorted(
         path
         for path in folder.rglob("*")
         if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
     )
-    if not paths:
-        raise FileNotFoundError(f"No images found under {folder}")
     return paths

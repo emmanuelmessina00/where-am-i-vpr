@@ -18,7 +18,6 @@ def place_id_from_path(path):
         raise ValueError(f"Cannot read the place ID from GSV-XS filename: {path}")
     return fields[-2]
 
-
 def group_gsv_images(train_dir, min_images_per_place):
     places = defaultdict(list)
     for path in list_images(train_dir):

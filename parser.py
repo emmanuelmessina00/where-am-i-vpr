@@ -103,7 +103,8 @@ def parse_args(argv=None):
         help="exclude negatives at or below this geographic distance in top-k mining",
     )
     parser.add_argument(
-        "--mining-diagnostics", action="store_true",
+        "--mining-diagnostics",
+        action="store_true",
         help="record per-epoch negative selection and loss diagnostics",
     )
     parser.add_argument("--seed", type=int, default=42)

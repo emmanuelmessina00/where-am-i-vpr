@@ -11,7 +11,7 @@ from pathlib import Path
 STRATEGIES = ("conv4", "full")
 # Each stage lists its starting value first.
 SEARCH_SPACE = {
-    "learning-rate": (1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2),
+    "learning-rate": (1e-4, 1e-5, 3e-5, 3e-4, 1e-3),
     "hard-negatives": (5, 1, 3, 10),
     "euclidean-margin": (1.0, 0.5, 0.75, 1.25),
     "data-augmentation": (True, False),

@@ -57,6 +57,25 @@ def frozen_baseline(device):
         backbone_name="resnet18",
     ).to(device)
 
+def write_markdown_results(path, results):
+    lines = [
+        "# Visual Place Recognition results",
+        "",
+        "| Model | Aggregation | Dim. | Dataset | Subset | R@1 | R@5 | R@10 |",
+        "|---|---:|---:|---|---|---:|---:|---:|",
+    ]
+    for model_name, result in results.items():
+        metadata = result["metadata"]
+        for dataset_name, subsets in result["benchmarks"].items():
+            for subset_name, metrics in subsets.items():
+                lines.append(
+                    f"| {model_name} | {metadata['aggregation'].upper()} | "
+                    f"{metadata['output_dimensionality']} | {dataset_name} | "
+                    f"{subset_name} | {metrics['R@1']:.2f} | "
+                    f"{metrics['R@5']:.2f} | {metrics['R@10']:.2f} |"
+                )
+    path.write_text("\n".join(lines) + "\n")
+
 # --- Training, Split & Loss ---
 # split_places, initialize_netvlad, loss_margin, _haversine_meters, contrastive_loss
 def split_places(places, val_fraction, seed):

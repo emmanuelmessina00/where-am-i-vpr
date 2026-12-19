@@ -1,25 +1,10 @@
 """Main command-line entry point for the VPR project experiments."""
-
-import json
-
-
 import torch
-
 from evaluation import evaluate_benchmarks, validate_frozen
 from models import ResNetDescriptor
 from parser import parse_args
 from training import train
-from utils import seed_everything,write_json
-
-
-
-def _frozen_baseline(device):
-    return ResNetDescriptor(
-        "avg",
-        pretrained=True,
-        backbone_training="frozen",
-        backbone_name="resnet18",
-    ).to(device)
+from utils import seed_everything, write_json, write_markdown_results, frozen_baseline
 
 
 def main(argv=None):
@@ -36,7 +21,7 @@ def main(argv=None):
         train(args, device)
         return
 
-    models_to_evaluate = [("ImageNet ResNet18 + GAP", _frozen_baseline(device))]
+    models_to_evaluate = [("ImageNet ResNet18 + GAP", frozen_baseline(device))]
     for checkpoint_path in args.checkpoint:
         checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
         if "backbone_training" not in checkpoint or "model_state_dict" not in checkpoint:
@@ -93,30 +78,9 @@ def main(argv=None):
     result_path = args.output_dir / "results.json"
     write_json(result_path, all_results)
     markdown_path = args.output_dir / "results.md"
-    _write_markdown_results(markdown_path, all_results)
+    write_markdown_results(markdown_path, all_results)
     print(f"Saved metrics to {result_path}")
     print(f"Saved report table to {markdown_path}")
-
-
-def _write_markdown_results(path, results):
-    lines = [
-        "# Visual Place Recognition results",
-        "",
-        "| Model | Aggregation | Dim. | Dataset | Subset | R@1 | R@5 | R@10 |",
-        "|---|---:|---:|---|---|---:|---:|---:|",
-    ]
-    for model_name, result in results.items():
-        metadata = result["metadata"]
-        for dataset_name, subsets in result["benchmarks"].items():
-            for subset_name, metrics in subsets.items():
-                lines.append(
-                    f"| {model_name} | {metadata['aggregation'].upper()} | "
-                    f"{metadata['output_dimensionality']} | {dataset_name} | "
-                    f"{subset_name} | {metrics['R@1']:.2f} | "
-                    f"{metrics['R@5']:.2f} | {metrics['R@10']:.2f} |"
-                )
-    path.write_text("\n".join(lines) + "\n")
-
 
 if __name__ == "__main__":
     main()

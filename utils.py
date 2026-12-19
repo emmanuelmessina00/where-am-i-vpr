@@ -1,4 +1,5 @@
 """Training helpers, reproducibility, and checkpoint persistence."""
+import hashlib
 import json
 import random
 
@@ -75,6 +76,14 @@ def write_markdown_results(path, results):
                     f"{metrics['R@5']:.2f} | {metrics['R@10']:.2f} |"
                 )
     path.write_text("\n".join(lines) + "\n")
+
+def split_hash(training_ids, validation_ids):
+    """Return a deterministic SHA-256 hash of the train/validation place IDs."""
+    payload = json.dumps(
+        {"train": training_ids, "validation": validation_ids},
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode()).hexdigest()
 
 # --- Training, Split & Loss ---
 # split_places, initialize_netvlad, loss_margin, _haversine_meters, contrastive_loss
@@ -370,6 +379,7 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
         "loss": loss_metadata(args.loss, loss_margin(args)),
         "negative_mining": mining_metadata(args),
         "data_augmentation": args.data_augmentation,
+        "training_split_hash": getattr(args, "training_split_hash", None),
     }
     torch.save(checkpoint, tmp)
     tmp.replace(path)

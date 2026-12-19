@@ -9,7 +9,7 @@ from datasets.transforms import make_transform
 from evaluation import validation_recall
 from models import ResNetDescriptor
 from utils import contrastive_loss, loss_margin, loss_metadata, mining_metadata, save_checkpoint, model_kwargs, \
-    write_json, build_epoch_entry, build_history_payload, initialize_netvlad, split_places
+    write_json, build_epoch_entry, build_history_payload, initialize_netvlad, split_places, split_hash
 
 
 def _train_one_epoch(model, training_loader, optimizer, scaler, margin, device, args):
@@ -88,6 +88,7 @@ def train(args, device):
 
     places = group_gsv_images(args.train_dir, args.min_images_per_place)
     training_ids, validation_ids = split_places(places, args.val_fraction, args.seed)
+    args.training_split_hash = split_hash(training_ids, validation_ids)
 
     print(
         f"GSV-XS split: {len(training_ids)} train places, "
@@ -120,6 +121,11 @@ def train(args, device):
     start_epoch, best_recall = 1, -1.0
 
     if checkpoint is not None:
+        saved_split_hash = checkpoint.get("training_split_hash")
+        if saved_split_hash and saved_split_hash != args.training_split_hash:
+            raise ValueError(
+                "Resume checkpoint was created with a different GSV-XS place split."
+            )
         model.load_state_dict(checkpoint["model_state_dict"])
         if "scaler_state_dict" in checkpoint:
             scaler.load_state_dict(checkpoint["scaler_state_dict"])
@@ -142,6 +148,7 @@ def train(args, device):
         args.output_dir / "split.json",
         {
             "seed": args.seed,
+            "hash": args.training_split_hash,
             "training_places": len(training_ids),
             "validation_places": len(validation_ids),
             "training_place_ids": training_ids,

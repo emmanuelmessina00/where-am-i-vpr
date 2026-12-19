@@ -1,10 +1,15 @@
 """Training helpers, reproducibility, and checkpoint persistence."""
-
+import json
 import random
 
 import numpy as np
 import torch
 import torch.nn.functional as F
+from torch.utils.data import DataLoader
+
+from datasets.test_dataset import PathDataset
+from datasets.train_dataset import group_gsv_images
+from datasets.transforms import make_transform
 
 
 def seed_everything(seed):
@@ -20,18 +25,6 @@ def seed_everything(seed):
     # Ensure deterministic behavior in cuDNN (at the cost of performance)
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
-
-
-def validate_loss_margin(loss, margin):
-    if loss == "euclidean":
-        if not 0.0 <= margin <= 2.0:
-            raise ValueError("--euclidean-margin must be between 0 and 2.")
-    elif loss == "cosine":
-        if not -1.0 <= margin <= 1.0:
-            raise ValueError("--similarity-margin must be between -1 and 1.")
-    else:
-        raise ValueError(f"Unsupported contrastive loss: {loss!r}.")
-
 
 def loss_margin(args):
     return args.similarity_margin if args.loss == "cosine" else args.euclidean_margin
@@ -160,6 +153,140 @@ def contrastive_loss(
             })
     return value, stats
 
+def write_json(path, data):
+    """Write JSON atomically via a temporary file to avoid partial writes."""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n")
+    tmp.replace(path)
+
+def build_epoch_entry(epoch, mean_loss, steps, pair_totals, mining_totals, val_recalls, args):
+    """Aggregate per-epoch training loss, pair similarities, validation recalls, and optional mining diagnostics."""
+    similarity_stats = {name: total.item() for name, total in pair_totals.items()}
+    for pair_type in ("positive", "negative"):
+        similarity_stats[f"mean_{pair_type}_similarity"] = (
+            similarity_stats[f"{pair_type}_similarity_sum"]
+            / similarity_stats[f"{pair_type}_pair_count"]
+        )
+
+    entry = {
+        "epoch": epoch,
+        "mean_train_loss": mean_loss,
+        "train_pair_similarity": similarity_stats,
+        "validation_R@1": val_recalls[0],
+        "validation_R@5": val_recalls[1],
+        "validation_R@10": val_recalls[2],
+        "validation_R@20": val_recalls[3],
+    }
+
+    if args.mining_diagnostics:
+        # Normalize mining counts by candidate/selected pairs and losses by number of steps
+        diag = {name: total.item() for name, total in mining_totals.items()}
+        candidates = diag["candidate_negative_count"]
+        selected = diag["selected_negative_count"]
+        diag.update({
+            "exclusion_threshold_m": args.negative_exclusion_meters,
+            "within_exclusion_distance_fraction": diag["within_exclusion_distance_count"] / candidates,
+            "excluded_negative_fraction": diag["excluded_negative_count"] / candidates,
+            "eligible_negative_fraction": diag["eligible_negative_count"] / candidates,
+            "selected_negative_fraction": selected / candidates,
+            "active_negative_fraction": diag["active_negative_count"] / selected,
+            "mean_selected_negative_similarity": diag["selected_negative_similarity_sum"] / selected,
+            "mean_selected_negative_distance": diag["selected_negative_distance_sum"] / selected,
+            "mean_positive_loss": diag["positive_loss_sum"] / steps,
+            "mean_negative_loss": diag["negative_loss_sum"] / steps,
+        })
+        entry["negative_mining_diagnostics"] = diag
+
+    return entry
+
+def build_history_payload(model, current_loss, current_mining, history, best_epoch, best_recall, args):
+    """Build the full training_history.json payload with run metadata, args, and epoch history."""
+    return {
+        "backbone_training": args.backbone_training,
+        "backbone": args.backbone,
+        "aggregation": args.aggregation,
+        "aggregation_config": model.aggregation_config,
+        "loss": current_loss,
+        "negative_mining": current_mining,
+        "data_augmentation": args.data_augmentation,
+        "training_args": {
+            "epochs": args.epochs,
+            "steps_per_epoch": args.steps_per_epoch,
+            "batch_size_places": args.batch_size,
+            "images_per_place": args.images_per_place,
+            "learning_rate": args.learning_rate,
+            "weight_decay": args.weight_decay,
+            "seed": args.seed,
+            "backbone_training": args.backbone_training,
+            "aggregation": args.aggregation,
+            "netvlad_init_images": args.netvlad_init_images,
+        },
+        "history": history,
+        "best_epoch": best_epoch,
+        "best_validation_R@1": best_recall,
+    }
+
+def model_kwargs(args):
+    """Extract ResNetDescriptor constructor arguments from parsed CLI args."""
+    return {
+        "aggregation": args.aggregation,
+        "backbone_training": args.backbone_training,
+        "backbone_name": "resnet18",
+        "gem_p": args.gem_p,
+        "netvlad_clusters": args.netvlad_clusters,
+        "salad_clusters": args.salad_clusters,
+        "salad_cluster_dim": args.salad_cluster_dim,
+        "salad_token_dim": args.salad_token_dim,
+        "salad_dropout": args.salad_dropout,
+    }
+def split_places(places, val_fraction, seed):
+    """Split grouped places deterministically into place-disjoint train and validation IDs."""
+    all_ids = sorted(places)
+    shuffled_ids = np.random.default_rng(seed).permutation(all_ids)
+    val_count = max(1, round(len(all_ids) * val_fraction))
+    validation_ids = sorted(shuffled_ids[:val_count].tolist())
+    training_ids = sorted(shuffled_ids[val_count:].tolist())
+    return training_ids, validation_ids
+
+def initialize_netvlad(model, places, training_ids, device, args):
+    """Initialize NetVLAD centroids via k-means on local features from train places."""
+    if model.aggregation != "netvlad" or model.aggregation_initialized:
+        return
+    paths = [path for place_id in training_ids for path in places[place_id]]
+    rng = random.Random(args.seed)
+    rng.shuffle(paths)
+    paths = paths[: min(args.netvlad_init_images, len(paths))]
+    loader = DataLoader(
+        PathDataset(paths, make_transform()),
+        batch_size=args.eval_batch_size,
+        shuffle=False,
+        num_workers=args.num_workers,
+        pin_memory=device.type == "cuda",
+    )
+    local_batches = []
+    max_local_features = 50000
+    collected = 0
+    model.eval()
+    with torch.inference_mode():
+        for images, _ in loader:
+            features = model.extract_features(
+                images.to(device, non_blocking=True)
+            )
+            local = features.permute(0, 2, 3, 1).reshape(-1, features.shape[1])
+            remaining = max_local_features - collected
+            if local.shape[0] > remaining:
+                indices = torch.randperm(local.shape[0], device=local.device)[:remaining]
+                local = local[indices]
+            local_batches.append(local.cpu())
+            collected += local.shape[0]
+            if collected >= max_local_features:
+                break
+
+    model.initialize_aggregation(torch.cat(local_batches), seed=args.seed)
+    print(
+        f"Initialized {args.netvlad_clusters} NetVLAD clusters from "
+        f"{collected} local training features."
+    )
 
 def loss_metadata(loss, margin):
     if loss == "cosine":
@@ -212,22 +339,3 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
     torch.save(checkpoint, tmp)
     tmp.replace(path)
 
-def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    checkpoint = {
-        "model_state_dict": model.state_dict(),
-        "optimizer_state_dict": optimizer.state_dict(),
-        "scaler_state_dict": scaler.state_dict(),
-        "epoch": epoch,
-        "best_validation_recall_at_1": best_recall,
-        "backbone": args.backbone,
-        "backbone_training": args.backbone_training,
-        "aggregation": args.aggregation,
-        "aggregation_config": dict(model.aggregation_config),
-        "loss": args.loss,
-        "margin": loss_margin(args),
-        "negative_mining": args.negative_mining,
-    }
-    torch.save(checkpoint, tmp)
-    tmp.replace(path)

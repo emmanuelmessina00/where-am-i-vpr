@@ -269,8 +269,8 @@ class InterfaceTests(unittest.TestCase):
             checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
         self.assertEqual(checkpoint["aggregation"], "gem")
         self.assertEqual(checkpoint["aggregation_config"]["gem_p"], 2.5)
-        self.assertEqual(checkpoint["loss"], "euclidean")
-        self.assertEqual(checkpoint["margin"], 0.8)
+        self.assertEqual(checkpoint["loss"]["name"], "euclidean_contrastive")
+        self.assertEqual(checkpoint["loss"]["margin"], 0.8)
 
 
 if __name__ == "__main__":

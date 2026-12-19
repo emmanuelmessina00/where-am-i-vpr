@@ -92,7 +92,10 @@ def _run_trial(directory, strategy, stage, config, train_dir, aggregation):
                 actual[key] = existing_history.get("training_args", {}).get(key)
             else:
                 actual[key] = existing_history.get("aggregation_config", {}).get(key)
-
+        if actual != expected:
+            raise ValueError(
+                f"{directory} belongs to a different trial: expected {expected}, found {actual}"
+            )
 
     if existing_history is not None and len(existing_history.get("history", ())) >= FIXED_OPTIONS["epochs"]:
         print(f"\n{directory.name}: reusing completed trial", flush=True)
@@ -121,7 +124,10 @@ def _run_trial(directory, strategy, stage, config, train_dir, aggregation):
     history = json.loads(history_path.read_text(encoding="utf-8"))
     recall = history["best_validation_R@1"]
     epoch = history["best_epoch"]
-
+    if type(recall) not in (int, float) or not 0 <= recall <= 100:
+        raise ValueError(f"{history_path}: invalid best validation Recall@1: {recall!r}")
+    if type(epoch) is not int or not 1 <= epoch <= FIXED_OPTIONS["epochs"]:
+        raise ValueError(f"{history_path}: invalid best epoch: {epoch!r}")
     return Trial(directory, strategy, stage, config, recall, epoch)
 
 

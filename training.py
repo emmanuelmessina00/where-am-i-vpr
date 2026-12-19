@@ -144,6 +144,7 @@ def train(args, device):
         optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    total_places = len(training_ids) + len(validation_ids)
     write_json(
         args.output_dir / "split.json",
         {
@@ -151,6 +152,8 @@ def train(args, device):
             "hash": args.training_split_hash,
             "training_places": len(training_ids),
             "validation_places": len(validation_ids),
+            "training_fraction": len(training_ids) / total_places,
+            "validation_fraction": len(validation_ids) / total_places,
             "training_place_ids": training_ids,
             "validation_place_ids": validation_ids,
         },

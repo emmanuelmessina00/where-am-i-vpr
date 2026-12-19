@@ -11,12 +11,12 @@ import torch
 from PIL import Image
 
 from datasets.train_dataset import coordinates_from_gsv_path
-from main import _write_markdown_results, main
+from main import main
 from models.aggregators import GeM, NetVLAD, SALAD
 from models.resnet import ResNetDescriptor
 from parser import parse_args
 from training import train
-from utils import contrastive_loss, save_checkpoint
+from utils import contrastive_loss, save_checkpoint, write_markdown_results
 
 
 class AggregatorTests(unittest.TestCase):
@@ -250,7 +250,7 @@ class InterfaceTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as temporary_dir:
             path = Path(temporary_dir) / "results.md"
-            _write_markdown_results(path, results)
+            write_markdown_results(path, results)
             text = path.read_text()
         self.assertIn("| Model | Aggregation | Dim. | Dataset |", text)
         self.assertIn("| model | GEM | 256 | SF-XS | test | 1.00 | 2.00 | 3.00 |", text)

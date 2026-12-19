@@ -1,15 +1,11 @@
 """GSV-XS training loop and resumable checkpoint handling."""
 
 import json
-import random
-
-import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
 from datasets.train_dataset import PlaceDataset, group_gsv_images
 from datasets.transforms import make_transform
-from datasets.test_dataset import PathDataset
 from evaluation import validation_recall
 from models import ResNetDescriptor
 from utils import contrastive_loss, loss_margin, loss_metadata, mining_metadata, save_checkpoint, model_kwargs, \

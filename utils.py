@@ -9,11 +9,12 @@ from sklearn.neighbors import NearestNeighbors
 from torch.utils.data import DataLoader
 
 from datasets.test_dataset import PathDataset, coordinates_from_paths
-from datasets.train_dataset import group_gsv_images
 from datasets.transforms import make_transform
+from models import ResNetDescriptor
+
 
 # --- General & I/O ---
-# seed_everything, write_json, model_kwargs
+# seed_everything, write_json, model_kwargs, frozen_baseline
 
 def seed_everything(seed):
     """Set seed for reproducibility across common Python ML libraries."""
@@ -48,6 +49,13 @@ def model_kwargs(args):
         "salad_token_dim": args.salad_token_dim,
         "salad_dropout": args.salad_dropout,
     }
+def frozen_baseline(device):
+    return ResNetDescriptor(
+        "avg",
+        pretrained=True,
+        backbone_training="frozen",
+        backbone_name="resnet18",
+    ).to(device)
 
 # --- Training, Split & Loss ---
 # split_places, initialize_netvlad, loss_margin, _haversine_meters, contrastive_loss

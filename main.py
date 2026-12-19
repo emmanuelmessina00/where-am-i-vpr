@@ -5,18 +5,12 @@ import json
 
 import torch
 
-from datasets.train_dataset import group_gsv_images
-from evaluation import RECALL_VALUES, evaluate_benchmarks, validation_recall
+from evaluation import evaluate_benchmarks, validate_frozen
 from models import ResNetDescriptor
 from parser import parse_args
 from training import train
-from utils import seed_everything
+from utils import seed_everything,write_json
 
-
-def _write_results(path, results):
-    temporary_path = path.with_suffix(".tmp")
-    temporary_path.write_text(json.dumps(results, indent=2) + "\n")
-    temporary_path.replace(path)
 
 
 def _frozen_baseline(device):
@@ -28,39 +22,13 @@ def _frozen_baseline(device):
     ).to(device)
 
 
-def _validate_frozen(args, device):
-    split = json.loads(args.split.read_text())
-    validation_ids = split.get("validation_place_ids")
-    places = group_gsv_images(args.train_dir, min_images_per_place=2)
-
-    args.seed = split["seed"]
-    seed_everything(args.seed)
-    recalls = validation_recall(_frozen_baseline(device), places, validation_ids, device, args)
-    metrics = {f"R@{k}": recall for k, recall in zip(RECALL_VALUES, recalls, strict=True)}
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    result_path = args.output_dir / "frozen_validation.json"
-    _write_results(
-        result_path,
-        {
-            "model": "ImageNet ResNet18 + GAP (frozen)",
-            "split": str(args.split),
-            "seed": args.seed,
-            "validation_places": len(validation_ids),
-            "metrics": metrics,
-        },
-    )
-    summary = ", ".join(f"{name}={recall:.2f}%" for name, recall in metrics.items())
-    print(f"GSV-XS frozen GAP validation: {summary}")
-    print(f"Saved metrics to {result_path}")
-
-
 def main(argv=None):
     args = parse_args(argv)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}; input resolution: 224x224")
 
     if args.mode == "validate-frozen":
-        _validate_frozen(args, device)
+        validate_frozen(args, device)
         return
 
     seed_everything(args.seed)
@@ -123,7 +91,7 @@ def main(argv=None):
             "benchmarks": evaluate_benchmarks(model, args.data_root, device, args),
         }
     result_path = args.output_dir / "results.json"
-    _write_results(result_path, all_results)
+    write_json(result_path, all_results)
     markdown_path = args.output_dir / "results.md"
     _write_markdown_results(markdown_path, all_results)
     print(f"Saved metrics to {result_path}")

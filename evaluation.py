@@ -1,19 +1,14 @@
 """Descriptor extraction and recall evaluation."""
+import json
 import random
 
 import numpy as np
 import torch
-import torch.nn.functional as F
-from sklearn.neighbors import NearestNeighbors
-from torch.utils.data import DataLoader
 
-from datasets.test_dataset import (
-    PathDataset,
-    benchmark_sets,
-    coordinates_from_paths,
-)
-from datasets.transforms import IMAGE_SUFFIXES, make_transform
-from utils import extract_descriptors, recall_at_n, RECALL_VALUES
+from datasets.test_dataset import benchmark_sets
+from datasets.train_dataset import group_gsv_images
+from datasets.transforms import IMAGE_SUFFIXES
+from utils import extract_descriptors, recall_at_n, RECALL_VALUES, seed_everything, write_json, frozen_baseline
 
 
 # Evaluate all test benchmarks (SF-XS, Tokyo-XS, SVOX).
@@ -83,3 +78,28 @@ def validation_recall(model, places, validation_ids, device, args):
                     if positive in ranked_indices[:recall_value]:
                         hits[value_index] += 1
     return (hits / len(query_paths) * 100).round(2).tolist()
+
+def validate_frozen(args, device):
+    split = json.loads(args.split.read_text())
+    validation_ids = split.get("validation_place_ids")
+    places = group_gsv_images(args.train_dir, min_images_per_place=2)
+
+    args.seed = split["seed"]
+    seed_everything(args.seed)
+    recalls = validation_recall(frozen_baseline(device), places, validation_ids, device, args)
+    metrics = {f"R@{k}": recall for k, recall in zip(RECALL_VALUES, recalls, strict=True)}
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    result_path = args.output_dir / "frozen_validation.json"
+    write_json(
+        result_path,
+        {
+            "model": "ImageNet ResNet18 + GAP (frozen)",
+            "split": str(args.split),
+            "seed": args.seed,
+            "validation_places": len(validation_ids),
+            "metrics": metrics,
+        },
+    )
+    summary = ", ".join(f"{name}={recall:.2f}%" for name, recall in metrics.items())
+    print(f"GSV-XS frozen GAP validation: {summary}")
+    print(f"Saved metrics to {result_path}")

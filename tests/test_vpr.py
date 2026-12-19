@@ -223,8 +223,8 @@ class InterfaceTests(unittest.TestCase):
                     (images / f"{index}@{place_id}@.jpg").touch()
             output = root / "output"
             with (
-                patch("main.ResNetDescriptor") as descriptor,
-                patch("main.validation_recall", return_value=[50.0, 100.0, 100.0, 100.0]) as recall,
+                patch("utils.ResNetDescriptor") as descriptor,
+                patch("evaluation.validation_recall", return_value=[50.0, 100.0, 100.0, 100.0]) as recall,
                 patch("main.evaluate_benchmarks") as benchmarks,
                 patch("main.train") as train_run,
             ):

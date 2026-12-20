@@ -289,7 +289,7 @@ def contrastive_loss(
     return value, stats
 
 # --- Checkpointing & History ---
-# loss_metadata, mining_metadata, build_epoch_entry, build_history_payload, save_checkpoint
+# loss_metadata, mining_metadata, build_epoch_entry, build_history_payload, save_checkpoint, restore_rng_state
 
 def loss_metadata(loss, margin):
     if loss == "cosine":
@@ -406,9 +406,26 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
         "negative_mining": mining_metadata(args),
         "data_augmentation": args.data_augmentation,
         "training_split_hash": getattr(args, "training_split_hash", None),
+        "python_rng_state": random.getstate(),
+        "numpy_rng_state": np.random.get_state(),
+        "torch_rng_state": torch.get_rng_state(),
     }
+    if torch.cuda.is_available():
+        checkpoint["cuda_rng_state"] = torch.cuda.get_rng_state_all()
     torch.save(checkpoint, tmp)
     tmp.replace(path)
+
+def restore_rng_state(checkpoint):
+    """Restore the RNG states saved by save_checkpoint, so a resumed run continues like an uninterrupted one."""
+    # Checkpoints saved before the RNG states were added have none of these keys.
+    if "python_rng_state" in checkpoint:
+        random.setstate(checkpoint["python_rng_state"])
+    if "numpy_rng_state" in checkpoint:
+        np.random.set_state(checkpoint["numpy_rng_state"])
+    if "torch_rng_state" in checkpoint:
+        torch.set_rng_state(checkpoint["torch_rng_state"].cpu())
+    if torch.cuda.is_available() and "cuda_rng_state" in checkpoint:
+        torch.cuda.set_rng_state_all([state.cpu() for state in checkpoint["cuda_rng_state"]])
 
 # --- Evaluation ---
 # RECALL_VALUES, extract_descriptors, recall_at_n

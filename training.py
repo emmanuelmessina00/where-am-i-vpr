@@ -9,7 +9,7 @@ from datasets.transforms import make_transform
 from evaluation import validation_recall
 from models import ResNetDescriptor
 from utils import contrastive_loss, loss_margin, loss_metadata, mining_metadata, save_checkpoint, model_kwargs, \
-    write_json, build_epoch_entry, build_history_payload, initialize_netvlad, split_places, split_hash
+    write_json, build_epoch_entry, build_history_payload, initialize_netvlad, split_places, split_hash, restore_rng_state
 
 
 def _train_one_epoch(model, training_loader, optimizer, scaler, margin, device, args):
@@ -137,6 +137,7 @@ def train(args, device):
             scaler.load_state_dict(checkpoint["scaler_state_dict"])
         start_epoch = checkpoint["epoch"] + 1
         best_recall = checkpoint["best_validation_recall_at_1"]
+        restore_rng_state(checkpoint)
         print(f"Resuming at epoch {start_epoch} from {args.resume}")
     else:
         initialize_netvlad(model, places, training_ids, device, args)

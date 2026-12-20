@@ -16,7 +16,7 @@ from models.aggregators import GeM, NetVLAD, SALAD
 from models.resnet import ResNetDescriptor
 from parser import parse_args
 from training import train
-from utils import contrastive_loss, save_checkpoint, split_places, write_markdown_results
+from utils import contrastive_loss, save_checkpoint, seed_everything, split_places, write_markdown_results
 
 
 class AggregatorTests(unittest.TestCase):
@@ -215,14 +215,29 @@ class InterfaceTests(unittest.TestCase):
             with (
                 patch("training.group_gsv_images", return_value=places),
                 patch("training.ResNetDescriptor", FakeModel),
-                patch("training.make_transform", return_value=lambda _: torch.tensor([1.0, 0.5])),
+                # Random inputs make the weights depend on the RNG state at every step.
+                patch("training.make_transform", return_value=lambda _: torch.rand(2)),
                 patch("training.validation_recall", return_value=[50.0] * 4),
             ):
+                seed_everything(args.seed)
                 train(args, torch.device("cpu"))
                 args.resume = root / "last.pt"
                 args.epochs = 2
+                seed_everything(args.seed)  # main.py seeds again before resuming
                 train(args, torch.device("cpu"))
-                self.assertEqual(torch.load(root / "last.pt", weights_only=False)["epoch"], 2)
+                resumed = torch.load(root / "last.pt", weights_only=False)
+                self.assertEqual(resumed["epoch"], 2)
+
+                # An uninterrupted two-epoch run must end with exactly the same weights.
+                args.resume = None
+                args.output_dir = root / "uninterrupted"
+                seed_everything(args.seed)
+                train(args, torch.device("cpu"))
+                uninterrupted = torch.load(args.output_dir / "last.pt", weights_only=False)
+                self.assertTrue(torch.equal(
+                    resumed["model_state_dict"]["linear.weight"],
+                    uninterrupted["model_state_dict"]["linear.weight"],
+                ))
 
     def test_validate_frozen_reuses_saved_ids_and_seed_without_benchmarks(self):
         with tempfile.TemporaryDirectory() as directory:

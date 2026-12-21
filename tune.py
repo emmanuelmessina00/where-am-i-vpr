@@ -152,7 +152,7 @@ def _write_report(path, trials, winners, aggregation):
             f"{name}={config[name]}" for name in AGGREGATION_SEARCH_SPACE[aggregation]
         ) or "-"
         lines.append(
-            f"| [{name}]({name}/training_history.json) | {trial.strategy} | {trial.stage} "
+            f"| {name} | {trial.strategy} | {trial.stage} "
             f"| {config['learning-rate']:g} | {config['hard-negatives']} "
             f"| {config['euclidean-margin']} | {augmentation} | {trial.recall:.4f} | {trial.epoch} | {aggregation_config} |"
         )
@@ -161,7 +161,7 @@ def _write_report(path, trials, winners, aggregation):
         name = trial.directory.name
         lines.append(
             f"- **{trial.strategy}**: `{name}` ({trial.recall:.4f}% at epoch {trial.epoch}). "
-            f"[Best checkpoint]({name}/best.pt)"
+            f"Best checkpoint: `{name}/best.pt`"
         )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

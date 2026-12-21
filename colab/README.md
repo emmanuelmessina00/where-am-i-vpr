@@ -85,7 +85,7 @@ Quick check, a few steps only:
   --output-dir artifacts/colab_check
 ```
 
-Best `full` configuration from [`doc/tune_report.md`](../doc/tune_report.md):
+Best `full` configuration from [`doc/adam_geo_search.md`](../doc/adam_geo_search.md):
 
 ```bash
 ./colab/run.sh main.py --mode train \
@@ -95,7 +95,7 @@ Best `full` configuration from [`doc/tune_report.md`](../doc/tune_report.md):
   --euclidean-margin 1.25 \
   --negative-mining topk \
   --hard-negatives 1 \
-  --learning-rate 0.03 \
+  --learning-rate 1e-4 \
   --no-data-augmentation \
   --epochs 6 \
   --num-workers 2 \

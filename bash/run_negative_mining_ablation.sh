@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 TRAIN_DIR="${1:-$PROJECT_DIR/data/gsv_xs/train}"
-OUTPUT_DIR="${2:-$PROJECT_DIR/artifacts/negative_mining_ablation}"
+OUTPUT_DIR="${2:-$PROJECT_DIR/artifacts/negative_mining_ablation_adam}"
 PYTHON="${PYTHON:-.venv/bin/python}"
 
 if [[ ! -d "$TRAIN_DIR" ]]; then
@@ -30,7 +30,7 @@ COMMON_ARGS=(
     --aggregation avg
     --backbone-training full
     --loss euclidean
-    --learning-rate 0.03
+    --learning-rate 1e-4
     --no-data-augmentation
     --hard-negatives 1
     --negative-exclusion-meters 25

@@ -59,6 +59,9 @@ def run_pca(argv=None):
 
     # Preparing dataset
     places = group_gsv_images(args.train_dir, min_images_per_place=2)
+
+    if not places:
+        raise FileNotFoundError(f"No places found in {args.train_dir}")
     train_paths, train_place_ids = [], []
     for pid, paths in places.items():
         for p in paths:
@@ -93,8 +96,8 @@ def run_pca(argv=None):
 
         # Fitting of the methods PCA, PCA + Whitening, Learned Whitening
         max_dim = max(dims)
-        pca = PCA(max_dim=max_dim).fit(X_train)
-        pcaw = PCAWhitening(max_dim=max_dim).fit(X_train)
+        pcaw = PCAWhitening(max_dim=max_dim, eps=args.pca_eps).fit(X_train)
+        lw = LearnedWhitening(max_dim=max_dim, eps=args.pca_eps).fit(X_train, pos_pairs, neg_pairs)
         lw = LearnedWhitening(max_dim=max_dim).fit(X_train, pos_pairs, neg_pairs)
 
         runs = []

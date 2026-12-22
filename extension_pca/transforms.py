@@ -32,6 +32,7 @@ class PCA(BaseDescriptorTransform):
         pca.fit(X)
         self.mean = pca.mean_.astype(np.float32)
         self.projection = pca.components_.T.astype(np.float32)
+        return self
 
 class PCAWhitening(BaseDescriptorTransform):
     def __init__(self, max_dim=None, eps=1e-6):
@@ -43,6 +44,7 @@ class PCAWhitening(BaseDescriptorTransform):
         scale= 1.0/np.sqrt(np.maximum(pca.explained_variance_, 0.0)+self.eps)
         self.mean = pca.mean_.astype(np.float32)
         self.projection = (pca.components_.T * scale).astype(np.float32)
+        return self
 
 class LearnedWhitening(BaseDescriptorTransform):
     def __init__(self, max_dim=None, eps=1e-6):
@@ -70,3 +72,4 @@ class LearnedWhitening(BaseDescriptorTransform):
         if self.max_dim is not None:
             projection = projection[:, :self.max_dim]
         self.projection = projection.astype(np.float32)
+        return self

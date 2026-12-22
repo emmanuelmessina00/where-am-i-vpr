@@ -536,11 +536,13 @@ def l2_normalization(descriptors, eps=1e-12):
 
 def compute_storage_stats(original_dim, target_dim, num_db_images, bytes_per_float=4):
     bytes_per_descriptor = target_dim * bytes_per_float
-    mem = num_db_images * bytes_per_descriptor
-    compress_ratio = original_dim / target_dim
-
-    return mem, compress_ratio
-
+    db_memory_bytes = num_db_images * bytes_per_descriptor
+    return {
+        "bytes_per_descriptor": bytes_per_descriptor,
+        "db_memory_bytes": db_memory_bytes,
+        "db_memory_mb": db_memory_bytes / (1024 ** 2),
+        "compression_ratio": original_dim / target_dim,
+    }
 def write_pca_markdown(path,results):
     lines = [
         "# Extension part PCA, Whitening results",

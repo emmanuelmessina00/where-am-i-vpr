@@ -10,7 +10,7 @@ def parse_args(argv=None):
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--mode", choices=("evaluate", "train", "validate-frozen"), required=True
+        "--mode", choices=("evaluate", "train", "validate-frozen", "pca"), required=True
     )
     parser.add_argument("--backbone", choices=("resnet18",), default="resnet18")
     parser.add_argument(
@@ -110,4 +110,24 @@ def parse_args(argv=None):
         help="record per-epoch negative selection and loss diagnostics",
     )
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--pca-dims",
+        type=int,
+        nargs="+",
+        default=[4096, 2048, 1024, 512, 256, 128, 64, 32],
+        help="target descriptor dimensions for PCA/Whitening (filtered to < orig_dim)",
+    )
+    parser.add_argument(
+        "--pca-eps",
+        type=float,
+        default=1e-6,
+        help="epsilon for numerical stability in whitening",
+    )
+    parser.add_argument(
+        "--pca-num-pairs",
+        type=int,
+        default=50000,
+        help="number of positive and negative pairs sampled for LearnedWhitening",
+    )
+
     return parser.parse_args(argv)

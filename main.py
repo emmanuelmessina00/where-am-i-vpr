@@ -4,7 +4,7 @@ from evaluation import evaluate_benchmarks, validate_frozen
 from models import ResNetDescriptor
 from parser import parse_args
 from training import train
-from utils import seed_everything, write_json, write_markdown_results, frozen_baseline
+from utils import seed_everything, write_json, write_markdown_results, frozen_baseline, load_model_from_checkpoint
 
 
 def main(argv=None):
@@ -23,39 +23,12 @@ def main(argv=None):
 
     models_to_evaluate = [("ImageNet ResNet18 + GAP", frozen_baseline(device))]
     for checkpoint_path in args.checkpoint:
-        checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
-        if "backbone_training" not in checkpoint or "model_state_dict" not in checkpoint:
-            raise ValueError("The checkpoint is missing model or backbone metadata.")
-        if checkpoint.get("backbone", "resnet18") != "resnet18":
-            raise ValueError(
-                f"{checkpoint_path} uses unsupported backbone "
-                f"{checkpoint.get('backbone')}; ResNet18 is required."
-            )
-        aggregation = checkpoint.get("aggregation", "gem")
-        saved_aggregation_config = checkpoint.get("aggregation_config", {})
-        tuned = ResNetDescriptor(
-            aggregation,
-            backbone_training=checkpoint["backbone_training"],
-            backbone_name="resnet18",
-            gem_p=saved_aggregation_config.get("gem_p", 3.0),
-            netvlad_clusters=saved_aggregation_config.get(
-                "netvlad_clusters", 64
-            ),
-            salad_clusters=saved_aggregation_config.get("salad_clusters", 64),
-            salad_cluster_dim=saved_aggregation_config.get(
-                "salad_cluster_dim", 128
-            ),
-            salad_token_dim=saved_aggregation_config.get(
-                "salad_token_dim", 256
-            ),
-            salad_dropout=saved_aggregation_config.get("salad_dropout", 0.3),
-        ).to(device)
-        tuned.load_state_dict(checkpoint["model_state_dict"])
-        checkpoint_label = checkpoint_path.parent.name + "/" + checkpoint_path.name
+        tuned = load_model_from_checkpoint(checkpoint_path, device)
+        checkpoint_label = f"{checkpoint_path.parent.name}/{checkpoint_path.name}"
         models_to_evaluate.append(
             (
-                f"GSV-XS ResNet18 + {aggregation.upper()} "
-                f"({checkpoint['backbone_training']} backbone, {checkpoint_label})",
+                f"GSV-XS ResNet18 + {tuned.aggregation.upper()} "
+                f"({tuned.backbone_training} backbone, {checkpoint_label})",
                 tuned,
             )
         )

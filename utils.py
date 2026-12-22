@@ -14,9 +14,10 @@ from datasets.train_dataset import coordinates_from_gsv_path
 from datasets.transforms import make_transform
 from models import ResNetDescriptor
 
+import matplotlib.pyplot as plt
 
 # --- General & I/O ---
-# seed_everything, write_json, model_kwargs, frozen_baseline, write_markdown_results
+# seed_everything, write_json, model_kwargs, frozen_baseline, write_markdown_results, load_model_from_checkpoint
 
 def seed_everything(seed):
     """Set seed for reproducibility across common Python ML libraries."""
@@ -85,6 +86,31 @@ def split_hash(training_ids, validation_ids):
         separators=(",", ":"),
     )
     return hashlib.sha256(payload.encode()).hexdigest()
+
+def load_model_from_checkpoint(checkpoint_path, device):
+    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
+    if "backbone_training" not in checkpoint or "model_state_dict" not in checkpoint:
+        raise ValueError(f"{checkpoint_path} is missing model or backbone metadata.")
+    if checkpoint.get("backbone", "resnet18") != "resnet18":
+        raise ValueError(f"{checkpoint_path} uses unsupported backbone.")
+
+    aggregation = checkpoint.get("aggregation", "gem")
+    saved_cfg = checkpoint.get("aggregation_config", {})
+
+    model = ResNetDescriptor(
+        aggregation,
+        backbone_training=checkpoint["backbone_training"],
+        backbone_name="resnet18",
+        gem_p=saved_cfg.get("gem_p", 3.0),
+        netvlad_clusters=saved_cfg.get("netvlad_clusters", 64),
+        salad_clusters=saved_cfg.get("salad_clusters", 64),
+        salad_cluster_dim=saved_cfg.get("salad_cluster_dim", 128),
+        salad_token_dim=saved_cfg.get("salad_token_dim", 256),
+        salad_dropout=saved_cfg.get("salad_dropout", 0.3),
+    ).to(device)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.eval()
+    return model
 
 # --- Training, Split & Loss ---
 # split_places, _places_near, initialize_netvlad, loss_margin, _haversine_meters, contrastive_loss
@@ -498,3 +524,55 @@ def recall_at_n(
         "queries_without_positives": int(no_positive_queries),
         "positive_distance_threshold_m": threshold,
     }
+
+# --- Extension 6.4 PCA + Whitening---
+# l2_normalization, compute_storage_stats, write_pca_markdown, plot_recall_curves
+
+def l2_normalization(descriptors, eps=1e-12):
+
+    x= np.asarray(descriptors,dtype=np.float32)
+    norm = np.maximum(np.linalg.norm(x,axis=-1,keepdims=True),eps)
+    return x / norm
+
+def compute_storage_stats(original_dim, target_dim, num_db_images, bytes_per_float=4):
+    bytes_per_descriptor = target_dim * bytes_per_float
+    mem = num_db_images * bytes_per_descriptor
+    compress_ratio = original_dim / target_dim
+
+    return mem, compress_ratio
+
+def write_pca_markdown(path,results):
+    lines = [
+        "# Extension part PCA, Whitening results",
+        "",
+        "| Model | Method | Dim (d) | Dataset | Subset | Bytes/Desc | DB (MB) | Ratio | R@1 (%) |",
+        "|---|---|---:|---|---|---:|---:|---:|---:|",
+    ]
+    for model_name, model_data in results.items():
+        for run in model_data["runs"]:
+            lines.append(
+                f"| {model_name} | {run['method']} | {run['dim']} | "
+                f"{run['dataset']} | {run['subset']} | "
+                f"{run['bytes_per_descriptor']} | {run['db_memory_mb']:.2f} | "
+                f"{run['compression_ratio']:.2f}x | {run['R@1']:.2f} |"
+            )
+    path.write_text("\n".join(lines) + "\n")
+
+def plot_recall_curves(runs, model_name, output_path):
+    plt.figure()
+
+    for method in ["pca", "pca_whitening", "learned_whitening"]:
+        subset = sorted([r for r in runs if r["method"] == method], key=lambda r: r["dim"])
+        if subset:
+            plt.plot([r["dim"] for r in subset], [r["R@1"] for r in subset], marker="o", label=method)
+
+    orig = [r for r in runs if r["method"] == "original"]
+    if orig:
+        plt.axhline(orig[0]["R@1"], color="black", linestyle="--", label="original")
+
+    plt.xlabel("Dimension (d)")
+    plt.ylabel("Recall@1 (%)")
+    plt.title(model_name)
+    plt.legend()
+    plt.savefig(output_path)
+    plt.close()

@@ -21,7 +21,10 @@ def main(argv=None):
         train(args, device)
         return
 
-    models_to_evaluate = [("ImageNet ResNet18 + GAP", frozen_baseline(device))]
+    models_to_evaluate = [
+        (f"ImageNet ResNet18 + GAP ({cut})", frozen_baseline(device, cut))
+        for cut in ("conv4", "conv5")
+    ]
     for checkpoint_path in args.checkpoint:
         checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
         if "backbone_training" not in checkpoint or "model_state_dict" not in checkpoint:

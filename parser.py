@@ -14,6 +14,12 @@ def parse_args(argv=None):
     )
     parser.add_argument("--backbone", choices=("resnet18",), default="resnet18")
     parser.add_argument(
+        "--backbone-cut",
+        choices=("conv4", "conv5"),
+        default="conv4",
+        help="last ResNet18 block kept by --mode validate-frozen (not the trained layers)",
+    )
+    parser.add_argument(
         "--aggregation",
         choices=("avg", "gem", "netvlad", "salad"),
         default="gem",
@@ -110,4 +116,7 @@ def parse_args(argv=None):
         help="record per-epoch negative selection and loss diagnostics",
     )
     parser.add_argument("--seed", type=int, default=42)
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.backbone_cut == "conv5" and args.mode != "validate-frozen":
+        parser.error("--backbone-cut conv5 is only supported with --mode validate-frozen")
+    return args

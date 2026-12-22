@@ -86,7 +86,8 @@ def validate_frozen(args, device):
 
     args.seed = split["seed"]
     seed_everything(args.seed)
-    recalls = validation_recall(frozen_baseline(device), places, validation_ids, device, args)
+    model = frozen_baseline(device, args.backbone_cut)
+    recalls = validation_recall(model, places, validation_ids, device, args)
     metrics = {f"R@{k}": recall for k, recall in zip(RECALL_VALUES, recalls, strict=True)}
     args.output_dir.mkdir(parents=True, exist_ok=True)
     result_path = args.output_dir / "frozen_validation.json"
@@ -94,6 +95,8 @@ def validate_frozen(args, device):
         result_path,
         {
             "model": "ImageNet ResNet18 + GAP (frozen)",
+            "backbone_cut": args.backbone_cut,
+            "output_dimensionality": model.output_dim,
             "split": str(args.split),
             "seed": args.seed,
             "validation_places": len(validation_ids),
@@ -101,5 +104,5 @@ def validate_frozen(args, device):
         },
     )
     summary = ", ".join(f"{name}={recall:.2f}%" for name, recall in metrics.items())
-    print(f"GSV-XS frozen GAP validation: {summary}")
+    print(f"GSV-XS frozen GAP validation ({args.backbone_cut}, {model.output_dim}-D): {summary}")
     print(f"Saved metrics to {result_path}")

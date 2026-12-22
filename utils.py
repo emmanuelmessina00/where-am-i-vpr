@@ -51,12 +51,14 @@ def model_kwargs(args):
         "salad_token_dim": args.salad_token_dim,
         "salad_dropout": args.salad_dropout,
     }
-def frozen_baseline(device):
+def frozen_baseline(device, backbone_cut="conv4"):
+    """Build the frozen ImageNet ResNet18 + GAP baseline, cut after conv4 or conv5."""
     return ResNetDescriptor(
         "avg",
         pretrained=True,
         backbone_training="frozen",
         backbone_name="resnet18",
+        backbone_cut=backbone_cut,
     ).to(device)
 
 def write_markdown_results(path, results):

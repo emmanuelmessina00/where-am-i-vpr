@@ -26,6 +26,13 @@ class AggregatorTests(unittest.TestCase):
         features = model.extract_features(torch.rand(1, 3, 224, 224))
         self.assertEqual(features.shape, (1, 256, 14, 14))
 
+    def test_resnet_conv5_cut_returns_512_dimensions(self):
+        model = ResNetDescriptor("avg", backbone_training="frozen", backbone_cut="conv5")
+        images = torch.rand(1, 3, 224, 224)
+        self.assertEqual(model.extract_features(images).shape, (1, 512, 7, 7))
+        self.assertEqual(model(images).shape, (1, 512))
+        self.assertEqual(model.output_dim, 512)
+
     def test_gem_has_expected_shape_and_gradient(self):
         features = torch.rand(2, 8, 4, 4, requires_grad=True)
         output = GeM()(features)
@@ -249,25 +256,51 @@ class InterfaceTests(unittest.TestCase):
             for place_id in ("a", "b", "c"):
                 for index in range(2):
                     (images / f"{index}@{place_id}@.jpg").touch()
-            output = root / "output"
+            for cut, dimension in (("conv4", 256), ("conv5", 512)):
+                output = root / cut
+                with (
+                    self.subTest(cut=cut),
+                    patch("utils.ResNetDescriptor") as descriptor,
+                    patch("evaluation.validation_recall", return_value=[50.0, 100.0, 100.0, 100.0]) as recall,
+                    patch("main.evaluate_benchmarks") as benchmarks,
+                    patch("main.train") as train_run,
+                ):
+                    descriptor.return_value.to.return_value.output_dim = dimension
+                    main([
+                        "--mode", "validate-frozen", "--train-dir", str(images),
+                        "--split", str(split), "--output-dir", str(output),
+                        "--backbone-cut", cut,
+                    ])
+                    descriptor.assert_called_once_with(
+                        "avg", pretrained=True, backbone_training="frozen",
+                        backbone_name="resnet18", backbone_cut=cut,
+                    )
+                    recall.assert_called_once()
+                    self.assertEqual(recall.call_args.args[2], ["c", "a"])
+                    self.assertEqual(recall.call_args.args[4].seed, 19)
+                    benchmarks.assert_not_called()
+                    train_run.assert_not_called()
+                    report = json.loads((output / "frozen_validation.json").read_text())
+                    self.assertEqual(report["metrics"], {"R@1": 50, "R@5": 100, "R@10": 100, "R@20": 100})
+                    self.assertEqual(report["backbone_cut"], cut)
+                    self.assertEqual(report["output_dimensionality"], dimension)
+
+    def test_evaluate_lists_both_frozen_baselines(self):
+        def random_baseline(device, backbone_cut="conv4"):
+            return ResNetDescriptor("avg", backbone_training="frozen", backbone_cut=backbone_cut)
+
+        with tempfile.TemporaryDirectory() as directory:
             with (
-                patch("utils.ResNetDescriptor") as descriptor,
-                patch("evaluation.validation_recall", return_value=[50.0, 100.0, 100.0, 100.0]) as recall,
-                patch("main.evaluate_benchmarks") as benchmarks,
-                patch("main.train") as train_run,
+                patch("main.frozen_baseline", side_effect=random_baseline),
+                patch("main.evaluate_benchmarks", return_value={}),
             ):
-                main([
-                    "--mode", "validate-frozen", "--train-dir", str(images),
-                    "--split", str(split), "--output-dir", str(output),
-                ])
-                descriptor.assert_called_once_with(
-                    "avg", pretrained=True, backbone_training="frozen", backbone_name="resnet18"
-                )
-                recall.assert_called_once()
-                benchmarks.assert_not_called()
-                train_run.assert_not_called()
-            report = json.loads((output / "frozen_validation.json").read_text())
-            self.assertEqual(report["metrics"], {"R@1": 50, "R@5": 100, "R@10": 100, "R@20": 100})
+                main(["--mode", "evaluate", "--output-dir", directory])
+            results = json.loads((Path(directory) / "results.json").read_text())
+        dimensions = {name: result["metadata"]["output_dimensionality"] for name, result in results.items()}
+        self.assertEqual(dimensions, {
+            "ImageNet ResNet18 + GAP (conv4)": 256,
+            "ImageNet ResNet18 + GAP (conv5)": 512,
+        })
 
     def test_markdown_report_contains_all_recall_columns(self):
         results = {

@@ -36,20 +36,22 @@ test sets for evaluation:
 
 ## Architecture
 
-All models use ImageNet-pretrained ResNet18, truncated after the `conv4`
+All trained models use ImageNet-pretrained ResNet18, truncated after the `conv4`
 (`layer3` in torchvision) block. With 224 x 224 input this produces 256 x 14 x
-14 local features.
+14 local features. A second frozen GAP baseline keeps the full ResNet18 through
+`conv5` (`layer4`), which produces 512 x 7 x 7 features.
 
 Available aggregations are:
 
 | Aggregation | Output dimensionality with defaults |
 |---|---:|
-| GAP | 256 |
+| GAP | 256 (512 for the frozen `conv5` baseline) |
 | GeM | 256 |
 | NetVLAD, 64 clusters | 16,384 |
 | SALAD, 64 clusters, 128 cluster dimensions, 256 token dimensions | 8,448 |
 
-The non-fine-tuned evaluation baseline is always ImageNet ResNet18 + GAP.
+The non-fine-tuned evaluation baselines are ImageNet ResNet18 + GAP, cut at
+`conv4` (256-D) and at `conv5` (512-D).
 NetVLAD centroids are initialized by MiniBatchKMeans on local features sampled
 only from the GSV-XS training split.
 
@@ -275,7 +277,18 @@ python main.py --mode validate-frozen \
   --train-dir data/gsv_xs/train \
   --split artifacts/resnet18_avg_conv4_cosine/split.json \
   --output-dir artifacts/resnet18_avg_frozen
+
+python main.py --mode validate-frozen \
+  --backbone-cut conv5 \
+  --train-dir data/gsv_xs/train \
+  --split artifacts/resnet18_avg_conv4_cosine/split.json \
+  --output-dir artifacts/resnet18_avg_frozen_conv5
 ```
+
+`--backbone-cut` selects the last ResNet18 block kept: `conv4` (default, 256-D)
+or `conv5` (512-D). It only applies to this mode and is unrelated to
+`--backbone-training conv4`. Use a separate `--output-dir` per cut, because both
+write the same file name.
 
 The command reuses the validation place IDs and seed from `split.json`. It
 prints Recall@1/5/10/20 and writes `frozen_validation.json`. Compare its
@@ -284,7 +297,7 @@ prints Recall@1/5/10/20 and writes `frozen_validation.json`. Compare its
 
 ## Evaluation
 
-Evaluate the ImageNet GAP baseline and one or more checkpoints:
+Evaluate both ImageNet GAP baselines and one or more checkpoints:
 
 ```bash
 python main.py --mode evaluate \
@@ -310,5 +323,5 @@ Results are saved as:
 python -m unittest discover -s tests -v
 ```
 
-The tests cover ResNet `conv4` shape, all aggregation layers, trainability
+The tests cover ResNet `conv4` and `conv5` shapes, all aggregation layers, trainability
 modes, contrastive loss and report generation.

@@ -23,6 +23,7 @@ class ResNetDescriptor(nn.Module):
         salad_cluster_dim=128,
         salad_token_dim=256,
         salad_dropout=0.3,
+        backbone_cut="conv4",
     ):
         super().__init__()
         if backbone_name != "resnet18":
@@ -31,6 +32,8 @@ class ResNetDescriptor(nn.Module):
             raise ValueError(f"Unsupported backbone training mode: {backbone_training}")
         if aggregation not in {"gem", "avg", "netvlad", "salad"}:
             raise ValueError(f"Unsupported aggregation: {aggregation}")
+        if backbone_cut not in {"conv4", "conv5"}:
+            raise ValueError(f"Unsupported backbone cut: {backbone_cut}")
 
         weights = models.ResNet18_Weights.DEFAULT if pretrained else None
         resnet = models.resnet18(weights=weights)
@@ -48,6 +51,9 @@ class ResNetDescriptor(nn.Module):
             )
         )
         self.feature_dim = 256
+        if backbone_cut == "conv5":
+            self.backbone.add_module("conv5", resnet.layer4)
+            self.feature_dim = 512
         self.backbone_training = backbone_training
         self.backbone_name = "resnet18"
         self.aggregation = aggregation
@@ -94,7 +100,7 @@ class ResNetDescriptor(nn.Module):
         return F.normalize(descriptors, p=2, dim=1)
 
     def extract_features(self, images):
-        """Return ResNet18 activations immediately after the conv4 block."""
+        """Return ResNet18 activations after the last kept block (conv4 or conv5)."""
         return self.backbone(images)
 
     @torch.no_grad()

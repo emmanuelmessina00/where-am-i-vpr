@@ -96,9 +96,9 @@ def run_pca(argv=None):
 
         # Fitting of the methods PCA, PCA + Whitening, Learned Whitening
         max_dim = max(dims)
+        pca = PCA(max_dim=max_dim).fit(X_train)
         pcaw = PCAWhitening(max_dim=max_dim, eps=args.pca_eps).fit(X_train)
         lw = LearnedWhitening(max_dim=max_dim, eps=args.pca_eps).fit(X_train, pos_pairs, neg_pairs)
-        lw = LearnedWhitening(max_dim=max_dim).fit(X_train, pos_pairs, neg_pairs)
 
         runs = []
         #evaluation with original methods using recall_at_n

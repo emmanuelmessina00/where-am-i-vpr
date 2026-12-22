@@ -6,7 +6,7 @@ from datasets.test_dataset import benchmark_sets
 from datasets.train_dataset import group_gsv_images
 from datasets.transforms import IMAGE_SUFFIXES
 from parser import parse_args
-from transforms import PCA, PCAWhitening, LearnedWhitening
+from extension_pca.transforms import PCA, PCAWhitening, LearnedWhitening
 from utils import (
     compute_storage_stats,
     extract_descriptors,
@@ -16,6 +16,12 @@ from utils import (
     write_pca_markdown,
 )
 
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 def _list_images(folder):
     return sorted(

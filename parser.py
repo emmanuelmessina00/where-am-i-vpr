@@ -41,7 +41,10 @@ def parse_args(argv=None):
         type=Path,
         default=Path("artifacts/resnet18_gem"),
     )
-    parser.add_argument("--positive-dist-threshold", type=float, default=25.0)
+    parser.add_argument(
+        "--positive-dist-threshold", type=float, default=25.0,
+        help="maximum UTM distance in metres for positive pairs in training and evaluation",
+    )
     parser.add_argument("--eval-batch-size", type=int, default=64)
     parser.add_argument("--num-workers", type=int, default=8)
     parser.add_argument("--epochs", type=int, default=3)
@@ -108,7 +111,7 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--negative-exclusion-meters", type=float, default=25.0,
-        help="exclude negatives at or below this geographic distance in top-k mining",
+        help="exclude negatives at or below this geographic distance in distance and top-k mining",
     )
     parser.add_argument(
         "--mining-diagnostics",

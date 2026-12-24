@@ -183,7 +183,7 @@ def loss_margin(args):
 
 def _nearby_utm_mask(coordinates, radius, device):
     if coordinates is None:
-        raise ValueError("UTM coordinates are required for geographic negative filtering.")
+        raise ValueError("UTM coordinates are required for geographic pair selection.")
     points = coordinates.detach().cpu().to(dtype=torch.float64).numpy()
     neighbors = NearestNeighbors(metric="euclidean", algorithm="auto", n_jobs=-1)
     neighbors.fit(points)
@@ -196,14 +196,14 @@ def _nearby_utm_mask(coordinates, radius, device):
 
 def contrastive_loss(
     descriptors,
-    labels,
+    coordinates,
     margin=None,
     *,
     loss="euclidean",
     return_pair_stats=False,
     negative_mining="none",
     hard_negatives=5,
-    coordinates=None,
+    positive_distance_meters=25.0,
     negative_exclusion_meters=25.0,
     return_mining_stats=False,
 ):
@@ -211,9 +211,18 @@ def contrastive_loss(
     if margin is None:
         margin = 0.5 if loss == "cosine" else 1.0
 
-    row, col = torch.triu_indices(len(labels), len(labels), offset=1, device=labels.device)
-    positive_mask = labels[row].eq(labels[col])
+    if coordinates is None or coordinates.shape != (len(descriptors), 2):
+        raise ValueError("UTM coordinates are required for every descriptor as an Nx2 tensor.")
+    row, col = torch.triu_indices(
+        len(descriptors), len(descriptors), offset=1, device=descriptors.device
+    )
+    positive_pairs = _nearby_utm_mask(
+        coordinates, positive_distance_meters, descriptors.device
+    )
+    positive_mask = positive_pairs[row, col]
     negative_mask = ~positive_mask
+    if not positive_mask.any() or not negative_mask.any():
+        raise ValueError("A training batch must contain at least one positive and one negative pair.")
 
     descriptors = F.normalize(descriptors.float(), p=2, dim=1)
     sim_matrix = descriptors @ descriptors.T
@@ -223,7 +232,7 @@ def contrastive_loss(
     nearby_negatives = None
 
     if negative_mining != "none" or return_mining_stats:
-        eligible = labels[:, None].ne(labels[None, :])
+        eligible = ~positive_pairs
     if negative_mining in {"distance", "topk"} or return_mining_stats:
         nearby_negatives = eligible & _nearby_utm_mask(
             coordinates, negative_exclusion_meters, descriptors.device
@@ -233,13 +242,15 @@ def contrastive_loss(
     if negative_mining != "none":
         if negative_mining in {"hard", "topk"}:
             scores = sim_matrix.masked_fill(~eligible, -torch.inf)
-            k = min(hard_negatives, len(labels) - 1)
+            k = min(hard_negatives, len(descriptors) - 1)
             values, indices = scores.topk(k, dim=1)
-            anchors = torch.arange(len(labels), device=descriptors.device)[:, None].expand_as(indices)
+            anchors = torch.arange(len(descriptors), device=descriptors.device)[:, None].expand_as(indices)
             valid = torch.isfinite(values)
             selected_negatives = (anchors[valid], indices[valid])
         else:
             selected_negatives = torch.where(eligible)
+        if selected_negatives[0].numel() == 0:
+            raise ValueError("No eligible negative pairs remain after mining.")
 
     if loss == "cosine":
         similarities = sim_matrix[row, col]
@@ -295,10 +306,10 @@ def contrastive_loss(
                 "excluded_negative_count": (
                     nearby_negatives.sum()
                     if negative_mining in {"distance", "topk"}
-                    else torch.zeros((), dtype=torch.int64, device=labels.device)
+                    else torch.zeros((), dtype=torch.int64, device=descriptors.device)
                 ),
                 "eligible_negative_count": eligible.sum(),
-                "selected_negative_count": torch.tensor(len(sel_sim), dtype=torch.int64, device=labels.device),
+                "selected_negative_count": torch.tensor(len(sel_sim), dtype=torch.int64, device=descriptors.device),
                 "active_negative_count": active,
                 "selected_negative_similarity_sum": sel_sim.to(torch.float64).sum(),
                 "selected_negative_distance_sum": sel_dist.to(torch.float64).sum(),
@@ -398,6 +409,7 @@ def build_history_payload(model, current_loss, current_mining, history, best_epo
             "weight_decay": args.weight_decay,
             "seed": args.seed,
             "split_exclusion_meters": args.split_exclusion_meters,
+            "positive_distance_threshold_m": args.positive_dist_threshold,
             "backbone_training": args.backbone_training,
             "aggregation": args.aggregation,
             "netvlad_init_images": args.netvlad_init_images,
@@ -422,6 +434,7 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
         "aggregation": args.aggregation,
         "aggregation_config": dict(model.aggregation_config),
         "loss": loss_metadata(args.loss, loss_margin(args)),
+        "positive_distance_threshold_m": args.positive_dist_threshold,
         "negative_mining": mining_metadata(args),
         "data_augmentation": args.data_augmentation,
         "training_split_hash": getattr(args, "training_split_hash", None),
@@ -483,6 +496,8 @@ def recall_at_n(
     database_paths,
     query_paths,
     threshold,
+    *,
+    device=None,
 ):
     # Geographic positives within threshold; cosine similarity ranks candidates.
     neighbors = NearestNeighbors(n_jobs=-1)
@@ -494,7 +509,8 @@ def recall_at_n(
     )
     no_positive_queries = sum(len(indices) == 0 for indices in positives)
     k = min(max(RECALL_VALUES), len(database_paths))
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device is None:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     database = torch.from_numpy(database_descriptors).to(device)
     queries = torch.from_numpy(query_descriptors)
     hits = np.zeros(len(RECALL_VALUES), dtype=np.int64)

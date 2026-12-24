@@ -29,10 +29,9 @@ def _train_one_epoch(model, training_loader, optimizer, scaler, margin, device, 
     mining_totals = {}
 
     for batch in training_loader:
-        images, labels = batch[:2]
-        coordinates = batch[2].flatten(0, 1) if len(batch) == 3 else None
+        images, _, coordinates = batch
+        coordinates = coordinates.flatten(0, 1)
         images = images.flatten(0, 1).to(device, non_blocking=True)
-        labels = labels.flatten().to(device, non_blocking=True)
 
         optimizer.zero_grad(set_to_none=True)
         with torch.autocast(
@@ -44,13 +43,13 @@ def _train_one_epoch(model, training_loader, optimizer, scaler, margin, device, 
 
         loss, pair_stats = contrastive_loss(
             descriptors,
-            labels,
+            coordinates,
             margin,
             loss=args.loss,
             return_pair_stats=True,
             negative_mining=args.negative_mining,
             hard_negatives=args.hard_negatives,
-            coordinates=coordinates,
+            positive_distance_meters=args.positive_dist_threshold,
             negative_exclusion_meters=args.negative_exclusion_meters,
             return_mining_stats=args.mining_diagnostics,
         )
@@ -104,16 +103,11 @@ def train(args, device):
         f"{args.split_exclusion_meters:g} m of a training place to training"
     )
 
-    dataset_options = (
-        {"include_coordinates": True}
-        if args.negative_mining in {"distance", "topk"} or args.mining_diagnostics
-        else {}
-    )
     training_dataset = PlaceDataset(
         {place_id: places[place_id] for place_id in training_ids},
         make_transform(training=args.data_augmentation),
         args.images_per_place,
-        **dataset_options,
+        include_coordinates=True,
     )
     training_loader = DataLoader(
         training_dataset,
@@ -130,6 +124,14 @@ def train(args, device):
     start_epoch, best_recall = 1, -1.0
 
     if checkpoint is not None:
+        if "positive_distance_threshold_m" not in checkpoint:
+            raise ValueError(
+                "Resume checkpoint predates geographic positive selection; start a new run."
+            )
+        if checkpoint["positive_distance_threshold_m"] != args.positive_dist_threshold:
+            raise ValueError(
+                "Resume checkpoint uses a different positive distance threshold."
+            )
         saved_split_hash = checkpoint.get("training_split_hash")
         if saved_split_hash and saved_split_hash != args.training_split_hash:
             raise ValueError(

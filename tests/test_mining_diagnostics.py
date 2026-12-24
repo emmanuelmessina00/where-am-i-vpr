@@ -15,7 +15,6 @@ from utils import contrastive_loss
 
 class MiningDiagnosticsTests(unittest.TestCase):
     def test_counts_selection_and_loss_without_changing_gradients(self):
-        labels = torch.tensor([0, 0, 1, 1, 2, 2])
         initial = torch.tensor([
             [1.0, 0.0], [1.0, 0.0],
             [0.8, 0.6], [0.8, 0.6],
@@ -23,7 +22,7 @@ class MiningDiagnosticsTests(unittest.TestCase):
         ])
         coordinates = torch.tensor([
             [500000.0, 6100000.0], [500000.0, 6100000.0],
-            [500010.0, 6100000.0], [500010.0, 6100000.0],
+            [500040.0, 6100000.0], [500040.0, 6100000.0],
             [500100.0, 6100000.0], [500100.0, 6100000.0],
         ], dtype=torch.float64)
         expected = {
@@ -45,12 +44,12 @@ class MiningDiagnosticsTests(unittest.TestCase):
                     measured = initial.clone().requires_grad_()
                     options = {
                         "loss": objective, "negative_mining": mode,
-                        "hard_negatives": 1, "coordinates": coordinates,
+                        "hard_negatives": 1, "negative_exclusion_meters": 50,
                         "margin": 0.9 if objective == "cosine" else 0.3,
                     }
-                    loss = contrastive_loss(baseline, labels, **options)
+                    loss = contrastive_loss(baseline, coordinates, **options)
                     measured_loss, stats = contrastive_loss(
-                        measured, labels, return_pair_stats=True,
+                        measured, coordinates, return_pair_stats=True,
                         return_mining_stats=True, **options,
                     )
                     loss.backward()

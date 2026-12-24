@@ -4,13 +4,16 @@ import json
 import math
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import numpy as np
 import torch
 from PIL import Image
 
 from datasets.train_dataset import PlaceDataset, coordinates_from_gsv_path
+from evaluation import validation_recall
 from main import main
 from models.aggregators import GeM, NetVLAD, SALAD
 from models.resnet import ResNetDescriptor
@@ -71,7 +74,6 @@ class AggregatorTests(unittest.TestCase):
 
 class LossTests(unittest.TestCase):
     def test_topk_uses_per_image_hard_negatives_and_geographic_filter(self):
-        labels = torch.tensor([0, 0, 1, 1, 2, 2])
         initial = torch.tensor([
             [1.0, 0.0], [1.0, 0.0],
             [0.8, 0.6], [0.8, 0.6],
@@ -79,7 +81,7 @@ class LossTests(unittest.TestCase):
         ])
         coordinates = torch.tensor([
             [500000.0, 6100000.0], [500000.0, 6100000.0],
-            [500010.0, 6100000.0], [500010.0, 6100000.0],
+            [500040.0, 6100000.0], [500040.0, 6100000.0],
             [500100.0, 6100000.0], [500100.0, 6100000.0],
         ], dtype=torch.float64)
         for objective in ("cosine", "euclidean"):
@@ -88,13 +90,12 @@ class LossTests(unittest.TestCase):
                 margin = 0.5 if objective == "cosine" else 1.0
                 value = contrastive_loss(
                     descriptors,
-                    labels,
+                    coordinates,
                     margin=margin,
                     loss=objective,
                     negative_mining="topk",
                     hard_negatives=1,
-                    coordinates=coordinates,
-                    negative_exclusion_meters=25,
+                    negative_exclusion_meters=50,
                 )
                 if objective == "cosine":
                     expected = ((0.6 - 0.5) * 2 + (0.96 - 0.5) * 4) / 6
@@ -107,7 +108,6 @@ class LossTests(unittest.TestCase):
                 self.assertTrue(torch.isfinite(descriptors.grad).all())
 
     def test_mining_modes_isolate_hard_selection_and_distance_filtering(self):
-        labels = torch.tensor([0, 0, 1, 1, 2, 2])
         descriptors = torch.tensor([
             [1.0, 0.0], [1.0, 0.0],
             [0.8, 0.6], [0.8, 0.6],
@@ -115,12 +115,12 @@ class LossTests(unittest.TestCase):
         ])
         coordinates = torch.tensor([
             [500000.0, 6100000.0], [500000.0, 6100000.0],
-            [500010.0, 6100000.0], [500010.0, 6100000.0],
+            [500040.0, 6100000.0], [500040.0, 6100000.0],
             [500100.0, 6100000.0], [500100.0, 6100000.0],
         ], dtype=torch.float64)
         hard_only = contrastive_loss(
             descriptors,
-            labels,
+            coordinates,
             margin=0.5,
             loss="cosine",
             negative_mining="hard",
@@ -128,18 +128,16 @@ class LossTests(unittest.TestCase):
         )
         distance_only = contrastive_loss(
             descriptors,
-            labels,
+            coordinates,
             margin=0.5,
             loss="cosine",
             negative_mining="distance",
-            coordinates=coordinates,
-            negative_exclusion_meters=25,
+            negative_exclusion_meters=50,
         )
         self.assertAlmostEqual(hard_only.item(), 61 / 150, places=6)
         self.assertAlmostEqual(distance_only.item(), 0.28, places=6)
 
     def test_utm_distance_mining_uses_meter_coordinates(self):
-        labels = torch.tensor([0, 0, 1, 1, 2, 2])
         descriptors = torch.tensor([
             [1.0, 0.0], [1.0, 0.0],
             [0.8, 0.6], [0.8, 0.6],
@@ -152,25 +150,36 @@ class LossTests(unittest.TestCase):
         ], dtype=torch.float64)
         _, stats = contrastive_loss(
             descriptors,
-            labels,
+            coordinates,
             loss="cosine",
             negative_mining="distance",
-            coordinates=coordinates,
             negative_exclusion_meters=25,
             return_pair_stats=True,
             return_mining_stats=True,
         )
-        self.assertEqual(stats["within_exclusion_distance_count"].item(), 8)
-        self.assertEqual(stats["excluded_negative_count"].item(), 8)
+        self.assertEqual(stats["positive_pair_count"].item(), 7)
+        self.assertEqual(stats["negative_pair_count"].item(), 8)
+        self.assertEqual(stats["within_exclusion_distance_count"].item(), 0)
+        self.assertEqual(stats["excluded_negative_count"].item(), 0)
         self.assertEqual(stats["eligible_negative_count"].item(), 16)
 
-    def test_geographic_mining_requires_coordinates(self):
+    def test_training_requires_coordinates(self):
         with self.assertRaisesRegex(ValueError, "UTM coordinates are required"):
             contrastive_loss(
                 torch.tensor([[1.0, 0.0], [0.0, 1.0]]),
-                torch.tensor([0, 1]),
+                None,
                 negative_mining="distance",
             )
+
+    def test_batch_without_positive_or_negative_pairs_fails(self):
+        descriptors = torch.tensor([[1., 0.], [0., 1.]])
+        for coordinates in (
+            torch.tensor([[0., 0.], [100., 0.]]),
+            torch.tensor([[0., 0.], [25., 0.]]),
+        ):
+            with self.subTest(coordinates=coordinates):
+                with self.assertRaisesRegex(ValueError, "at least one positive and one negative"):
+                    contrastive_loss(descriptors, coordinates)
 
     def test_gsv_coordinates_validate_utm(self):
         name = "@0369415.05@6172669.77@21@H@-34.57946@-058.42374@foo@.jpg"
@@ -201,7 +210,8 @@ class LossTests(unittest.TestCase):
             requires_grad=True,
         )
         loss = contrastive_loss(
-            descriptors, torch.tensor([0, 0, 1, 1]), margin=0.5, loss="cosine"
+            descriptors, torch.tensor([[0., 0.], [0., 0.], [100., 0.], [100., 0.]]),
+            margin=0.5, loss="cosine"
         )
         self.assertAlmostEqual(loss.item(), 0.5 + 0.5 * (0.8 - 0.5))
         loss.backward()
@@ -213,7 +223,8 @@ class LossTests(unittest.TestCase):
             dtype=torch.float64,
             requires_grad=True,
         )
-        loss = contrastive_loss(descriptors, torch.tensor([0, 0, 1, 1]), margin=1.0)
+        coordinates = torch.tensor([[0., 0.], [0., 0.], [100., 0.], [100., 0.]])
+        loss = contrastive_loss(descriptors, coordinates, margin=1.0)
         expected = 0.5 + 0.25 * (1 - math.sqrt(0.4)) ** 2
         self.assertAlmostEqual(loss.item(), expected)
         loss.backward()
@@ -221,7 +232,8 @@ class LossTests(unittest.TestCase):
 
     def test_coincident_negatives_have_finite_gradients_with_half_precision_input(self):
         descriptors = torch.tensor([[1.0, 0.0]] * 3, dtype=torch.float16, requires_grad=True)
-        loss = contrastive_loss(descriptors, torch.tensor([0, 0, 1]), margin=1.0)
+        coordinates = torch.tensor([[0., 0.], [0., 0.], [100., 0.]])
+        loss = contrastive_loss(descriptors, coordinates, margin=1.0)
         self.assertEqual(loss.item(), 0.5)
         loss.backward()
         self.assertTrue(torch.isfinite(descriptors.grad).all())
@@ -249,6 +261,27 @@ class SplitTests(unittest.TestCase):
 
 
 class InterfaceTests(unittest.TestCase):
+    def test_validation_uses_geographic_positives_not_place_ids(self):
+        places = {
+            "a": ["@500000@6100000@32@T@0@0@ref@a@.jpg",
+                  "@501000@6100000@32@T@0@0@query@a@.jpg"],
+            "b": ["@501025@6100000@32@T@0@0@ref@b@.jpg",
+                  "@500000@6100000@32@T@0@0@query@b@.jpg"],
+            "c": ["@503000@6100000@32@T@0@0@ref@c@.jpg",
+                  "@505000@6100000@32@T@0@0@query@c@.jpg"],
+        }
+        args = SimpleNamespace(seed=42, eval_batch_size=3, num_workers=0,
+                               positive_dist_threshold=25.0)
+        gallery = np.eye(3, dtype=np.float32)
+        queries = gallery[[1, 0, 2]]
+        with (
+            patch("evaluation.random.Random") as rng,
+            patch("evaluation.extract_descriptors", side_effect=[gallery, queries]),
+        ):
+            rng.return_value.sample.side_effect = lambda paths, count: paths[:count]
+            recalls = validation_recall(None, places, ["a", "b", "c"], torch.device("cpu"), args)
+        self.assertEqual(recalls, [66.67] * 4)
+
     # Verify training resume, frozen validation, markdown reporting, and checkpoint round-trip.
     def test_training_and_resume_increments_epoch(self):
         class FakeModel(torch.nn.Module):
@@ -303,6 +336,18 @@ class InterfaceTests(unittest.TestCase):
                     resumed["model_state_dict"]["linear.weight"],
                     uninterrupted["model_state_dict"]["linear.weight"],
                 ))
+
+                args.resume = root / "last.pt"
+                args.positive_dist_threshold = 30
+                with self.assertRaisesRegex(ValueError, "different positive distance threshold"):
+                    train(args, torch.device("cpu"))
+
+                args.positive_dist_threshold = 25
+                del resumed["positive_distance_threshold_m"]
+                args.resume = root / "old.pt"
+                torch.save(resumed, args.resume)
+                with self.assertRaisesRegex(ValueError, "predates geographic positive selection"):
+                    train(args, torch.device("cpu"))
 
     def test_validate_frozen_reuses_saved_ids_and_seed_without_benchmarks(self):
         with tempfile.TemporaryDirectory() as directory:

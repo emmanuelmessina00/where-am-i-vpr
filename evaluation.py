@@ -2,9 +2,6 @@
 import json
 import random
 
-import numpy as np
-import torch
-
 from datasets.test_dataset import benchmark_sets
 from datasets.train_dataset import group_gsv_images
 from datasets.transforms import IMAGE_SUFFIXES
@@ -50,34 +47,21 @@ def evaluate_benchmarks(model, data_root, device, args):
 def validation_recall(model, places, validation_ids, device, args):
     rng = random.Random(args.seed)
     gallery_paths, query_paths = [], []
-    gallery_ids = []
     for place_id in validation_ids:
         reference, query = rng.sample(places[place_id], 2)
         gallery_paths.append(reference)
         query_paths.append(query)
-        gallery_ids.append(place_id)
-    gallery_indices = {place_id: index for index, place_id in enumerate(gallery_ids)}
     gallery = extract_descriptors(
         model, gallery_paths, device, args.eval_batch_size, args.num_workers
     )
     queries = extract_descriptors(
         model, query_paths, device, args.eval_batch_size, args.num_workers
     )
-    gallery = torch.from_numpy(gallery).to(device)
-    queries = torch.from_numpy(queries).to(device)
-    hits = np.zeros(len(RECALL_VALUES), dtype=np.int64)
-    with torch.inference_mode():
-        for start in range(0, len(queries), 256):
-            rankings = (queries[start : start + 256] @ gallery.T).topk(
-                min(max(RECALL_VALUES), len(gallery)), dim=1
-            ).indices.cpu().numpy()
-            for offset, ranked_indices in enumerate(rankings):
-                query_id = gallery_ids[start + offset]
-                positive = gallery_indices[query_id]
-                for value_index, recall_value in enumerate(RECALL_VALUES):
-                    if positive in ranked_indices[:recall_value]:
-                        hits[value_index] += 1
-    return (hits / len(query_paths) * 100).round(2).tolist()
+    metrics = recall_at_n(
+        gallery, queries, gallery_paths, query_paths, args.positive_dist_threshold,
+        device=device,
+    )
+    return [metrics[f"R@{value}"] for value in RECALL_VALUES]
 
 def validate_frozen(args, device):
     split = json.loads(args.split.read_text())
@@ -100,6 +84,7 @@ def validate_frozen(args, device):
             "split": str(args.split),
             "seed": args.seed,
             "validation_places": len(validation_ids),
+            "positive_distance_threshold_m": args.positive_dist_threshold,
             "metrics": metrics,
         },
     )

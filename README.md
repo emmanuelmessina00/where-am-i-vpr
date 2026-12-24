@@ -96,6 +96,9 @@ python main.py --mode train --aggregation salad \
 ```
 
 Batch elements are places and each place contributes four images by default.
+Positive image pairs are those at most 25 m apart in UTM coordinates, regardless
+of place ID; other pairs are negative. `--positive-dist-threshold` changes this
+threshold for training, validation and test evaluation.
 Training images use RandAugment by default (`--data-augmentation`). Pass
 `--no-data-augmentation` to disable it while keeping resize and normalization.
 Validation and evaluation preprocessing is unchanged.
@@ -108,8 +111,8 @@ The Euclidean option uses the pairwise contrastive loss from [Radenović, Tolias
 
 $$
 \mathcal{L}
-= \operatorname{mean}_{\text{same place}}\left(\tfrac12 d_{ij}^2\right)
-+ \operatorname{mean}_{\text{different place}}\left(\tfrac12\max(0,\tau-d_{ij})^2\right)
+= \operatorname{mean}_{\text{positive}}\left(\tfrac12 d_{ij}^2\right)
++ \operatorname{mean}_{\text{negative}}\left(\tfrac12\max(0,\tau-d_{ij})^2\right)
 $$
 
 The two means exclude self-pairs and require at least one pair of each type.
@@ -123,15 +126,16 @@ same negatives, but the penalties and gradients are not equivalent.
 Neither option changes how retrieval is ranked.
 
 Optional in-batch negative mining is enabled with
-`--negative-mining topk --hard-negatives 5 --negative-exclusion-meters 25`.
-For each image it selects up to five most similar images with a different
-place ID, excluding pairs at or below 25 metres using the UTM easting/northing
-coordinates in GSV-XS filenames. The place-disjoint split uses the same metric.
+`--negative-mining topk --hard-negatives 5 --negative-exclusion-meters 50`.
+For each image it selects up to five most similar geographically negative images,
+excluding pairs at or below 50 metres. The place-disjoint split uses the same metric.
 Each selected directed pair contributes to the negative mean; if
-fewer than K are eligible, all eligible pairs are used. Training fails if an
-image has no eligible negatives or coordinates are invalid. The default
-`--negative-mining none` retains the original loss. Mining settings are saved
-in checkpoints.
+fewer than K are eligible, all eligible pairs are used. Training fails if a
+batch has no positive pairs or no eligible negative pairs, or coordinates are
+invalid. At the default 25 m, geographic negative exclusion is redundant:
+these pairs are already positive. Set a larger exclusion distance to filter
+additional negatives. The default `--negative-mining none` uses all geographic
+negative pairs. Mining settings are saved in checkpoints.
 Different settings require a new output directory. The recorded
 `train_pair_similarity` statistics still describe all positive and negative
 pairs in the batch, not only the selected hard negatives.
@@ -140,7 +144,7 @@ To measure the contribution of the two mining operations, run the same
 configuration with four mining modes (or use
 `bash/run_negative_mining_ablation.sh`, which enables diagnostics):
 
-| `--negative-mining` | Hard-negative selection | 25 m geographic exclusion |
+| `--negative-mining` | Hard-negative selection | Additional geographic exclusion |
 |---|---:|---:|
 | `none` | No | No |
 | `hard` | Yes | No |
@@ -148,7 +152,8 @@ configuration with four mining modes (or use
 | `topk` | Yes | Yes |
 
 Keep `--hard-negatives` and `--negative-exclusion-meters` fixed across the
-four runs, and use identical seeds and train/validation splits. Repeating each
+four runs, set the exclusion distance above the positive threshold, and use
+identical seeds and train/validation splits. Repeating each
 configuration with multiple seeds gives a more reliable estimate. If $R$
 denotes validation Recall@1, the hard-selection main effect is estimated as
 $\tfrac12[(R_{hard}+R_{topk})-(R_{none}+R_{distance})]$, and the geographic
@@ -180,8 +185,8 @@ negative pairs as denominator, except the active fraction, which uses selected
 negatives. The within-threshold count is measured even when filtering is off;
 the excluded count is then zero. Similarity and distance means are weighted by
 selected pairs; loss terms are averaged over training steps and include the
-Euclidean loss's 0.5 factor. These statistics require valid GSV-XS coordinates
-even in `none` and `hard` modes and only cover epochs run with the flag enabled.
+Euclidean loss's 0.5 factor. Valid GSV-XS coordinates are required in all modes. These statistics only
+cover epochs run with the flag enabled.
 
 Checkpoints contain model, optimizer, scaler, RNG, epoch, split, aggregation
 configuration and loss metadata.
@@ -189,7 +194,10 @@ configuration and loss metadata.
 ### Resume
 
 Use the original settings, including the same `--loss` and corresponding
-margin. Repeat `--no-data-augmentation` when resuming a run that disabled it.
+margin and `--positive-dist-threshold`. Checkpoints from before geographic
+positive selection cannot be resumed because they used a different training
+objective and validation metric.
+Repeat `--no-data-augmentation` when resuming a run that disabled it.
 Checkpoints and history record the setting; older runs without it are treated
 as having augmentation enabled. Set the new total epoch target:
 
@@ -297,7 +305,8 @@ write the same file name.
 The command reuses the validation place IDs and seed from `split.json`. It
 prints Recall@1/5/10/20 and writes `frozen_validation.json`. Compare its
 `metrics["R@1"]` with `best_validation_R@1` in the `conv4` and `full` runs'
-`training_history.json` files, provided the runs used the same split and seed.
+`training_history.json` files, provided the runs used the same split, seed and
+positive distance threshold.
 
 ## Evaluation
 

@@ -222,7 +222,7 @@ python tune.py --output-dir artifacts/tuning --num-workers 2
 python tune.py --aggregation gem --output-dir artifacts/tuning_gem --num-workers 2
 ```
 
-The default command runs 26 fresh trainings (6 epochs of 1000 steps each)
+The default command runs 24 fresh trainings (6 epochs of 1000 steps each)
 with ResNet18 + GAP, Euclidean loss and top-k mining. For each of `conv4` and
 `full`, it starts from the defaults in [tune.py](tune.py) and searches learning
 rate, K, Euclidean margin and augmentation in that order. Each stage keeps the
@@ -266,7 +266,7 @@ testing those three-value configurations together.
 The remaining alternatives are exploratory, not previously validated optima.
 The paper results use different backbones and training setups, so they do not
 establish optimal settings for this ResNet18 implementation. The complete search
-uses 32, 34 or 50 trials respectively, across both backbone strategies; larger
+uses 30, 32 or 48 trials respectively, across both backbone strategies; larger
 descriptors can increase memory and training time.
 
 Use `--train-dir` to point to a different GSV-XS training directory.
@@ -277,6 +277,23 @@ Use a separate output directory for each aggregation and for new Adam searches;
 older SGD checkpoints cannot be resumed with Adam.
 The directory holds each trial's history and checkpoints and, on completion,
 `report.md` with the full comparison and a winning checkpoint for each strategy.
+It also writes `winners.json` with the validation-selected checkpoints.
+
+To tune all four aggregations and then evaluate their selected checkpoints:
+
+```bash
+bash bash/run_aggregation_tuning.sh [train-dir] [data-root] [output-dir] [num-workers]
+```
+
+By default this uses the previously selected `full` fine-tuning strategy for
+every aggregation. Set `STRATEGY=conv4` to use that strategy consistently
+instead, and `PYTHON` to override `.venv/bin/python`. Shared training settings
+are searched again for each aggregation. The script requires the GSV-XS
+training directory and all evaluation benchmark directories before it starts.
+It evaluates only after all four searches finish, alongside the two frozen GAP
+baselines, and writes results under `output-dir/evaluation`. See the
+[paper reference](doc/aggregation_paper_reference.md) for the source settings
+and search-space limitations.
 
 ### Validate the frozen GAP baseline
 

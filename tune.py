@@ -219,7 +219,17 @@ def main(argv=None):
 
     report_path = output_dir / "report.md"
     _write_report(report_path, trials, winners, args.aggregation)
+    winners_path = output_dir / "winners.json"
+    winners_path.write_text(json.dumps({
+        trial.strategy: {
+            "checkpoint": str(Path(trial.directory.name) / "best.pt"),
+            "validation_recall_at_1": trial.recall,
+            "best_epoch": trial.epoch,
+        }
+        for trial in winners
+    }, indent=2) + "\n", encoding="utf-8")
     print(f"\nSaved search report to {report_path}")
+    print(f"Saved winning checkpoints to {winners_path}")
 
 
 if __name__ == "__main__":

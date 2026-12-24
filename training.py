@@ -30,7 +30,7 @@ def _train_one_epoch(model, training_loader, optimizer, scaler, margin, device, 
 
     for batch in training_loader:
         images, labels = batch[:2]
-        coordinates = batch[2].flatten(0, 1).to(device, non_blocking=True) if len(batch) == 3 else None
+        coordinates = batch[2].flatten(0, 1) if len(batch) == 3 else None
         images = images.flatten(0, 1).to(device, non_blocking=True)
         labels = labels.flatten().to(device, non_blocking=True)
 
@@ -88,7 +88,10 @@ def train(args, device):
 
     places = group_gsv_images(args.train_dir, args.min_images_per_place)
     training_ids, validation_ids, moved_count = split_places(
-        places, args.val_fraction, args.seed, args.split_exclusion_meters
+        places,
+        args.val_fraction,
+        args.seed,
+        args.split_exclusion_meters,
     )
     args.training_split_hash = split_hash(training_ids, validation_ids)
 

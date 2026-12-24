@@ -64,6 +64,9 @@ pooling of the same `conv4` feature map.
 Create a deterministic place-disjoint split and train one aggregation. Validation
 places with an image within 25 m of a training image (`--split-exclusion-meters`)
 are moved to training, so validation is also geographically separate from training.
+The geographic split, optional negative filtering, and test evaluation use
+Euclidean distance on UTM easting/northing coordinates in metres. Coordinates
+being compared must use the same UTM zone and hemisphere.
 
 ```bash
 python main.py --mode train \
@@ -122,13 +125,14 @@ Neither option changes how retrieval is ranked.
 Optional in-batch negative mining is enabled with
 `--negative-mining topk --hard-negatives 5 --negative-exclusion-meters 25`.
 For each image it selects up to five most similar images with a different
-place ID, excluding pairs at or below 25 metres using GSV-XS filename
-latitude/longitude and great-circle distance. Each selected directed pair
-contributes to the negative mean; if fewer than K are eligible, all eligible
-pairs are used. Training fails if an image has no eligible negatives or
-coordinates are invalid. The default `--negative-mining none` retains the
-original loss. Mining settings are saved in checkpoints and must match when
-resuming. Different settings require a new output directory. The recorded
+place ID, excluding pairs at or below 25 metres using the UTM easting/northing
+coordinates in GSV-XS filenames. The place-disjoint split uses the same metric.
+Each selected directed pair contributes to the negative mean; if
+fewer than K are eligible, all eligible pairs are used. Training fails if an
+image has no eligible negatives or coordinates are invalid. The default
+`--negative-mining none` retains the original loss. Mining settings are saved
+in checkpoints.
+Different settings require a new output directory. The recorded
 `train_pair_similarity` statistics still describe all positive and negative
 pairs in the batch, not only the selected hard negatives.
 

@@ -6,7 +6,7 @@ import random
 import numpy as np
 import torch
 import torch.nn.functional as F
-from sklearn.neighbors import BallTree, NearestNeighbors
+from sklearn.neighbors import NearestNeighbors
 from torch.utils.data import DataLoader
 
 from datasets.test_dataset import PathDataset, coordinates_from_paths
@@ -89,7 +89,7 @@ def split_hash(training_ids, validation_ids):
     return hashlib.sha256(payload.encode()).hexdigest()
 
 # --- Training, Split & Loss ---
-# split_places, _places_near, initialize_netvlad, loss_margin, _haversine_meters, contrastive_loss
+# split_places, _places_near, initialize_netvlad, loss_margin, contrastive_loss
 def split_places(places, val_fraction, seed, exclusion_meters=0.0):
     """Split places by ID, then move validation places near training places to training."""
     all_ids = sorted(places)
@@ -99,29 +99,44 @@ def split_places(places, val_fraction, seed, exclusion_meters=0.0):
     training_ids = sorted(shuffled_ids[val_count:].tolist())
     moved_count = 0
     if exclusion_meters > 0:
-        # BallTree's haversine metric expects (latitude, longitude) in radians.
         coordinates = {
-            place_id: np.radians([coordinates_from_gsv_path(path) for path in places[place_id]])
+            place_id: np.asarray(
+                [coordinates_from_gsv_path(path) for path in places[place_id]],
+                dtype=np.float64,
+            )
             for place_id in all_ids
         }
-        near_ids = _places_near(validation_ids, training_ids, coordinates, exclusion_meters)
+        near_ids = _places_near(
+            validation_ids, training_ids, coordinates, exclusion_meters
+        )
         # A moved place can be near another validation place, so check again against the moved ones.
         while near_ids:
             moved_count += len(near_ids)
             training_ids = sorted(training_ids + near_ids)
             validation_ids = [place_id for place_id in validation_ids if place_id not in near_ids]
-            near_ids = _places_near(validation_ids, near_ids, coordinates, exclusion_meters)
+            near_ids = _places_near(
+                validation_ids, near_ids, coordinates, exclusion_meters
+            )
     return training_ids, validation_ids, moved_count
 
 def _places_near(query_ids, reference_ids, coordinates, exclusion_meters):
     """Return the query places with an image within exclusion_meters of a reference image."""
-    tree = BallTree(np.concatenate([coordinates[place_id] for place_id in reference_ids]), metric="haversine")
-    radius = exclusion_meters / 6371000.0  # Earth radius in meters, as in _haversine_meters
-    return [
-        place_id
-        for place_id in query_ids
-        if tree.query_radius(coordinates[place_id], r=radius, count_only=True).any()
-    ]
+    if not query_ids:
+        return []
+    neighbors = NearestNeighbors(metric="euclidean", algorithm="auto", n_jobs=-1)
+    neighbors.fit(np.concatenate([coordinates[place_id] for place_id in reference_ids]))
+    distances, _ = neighbors.kneighbors(
+        np.concatenate([coordinates[place_id] for place_id in query_ids]),
+        n_neighbors=1,
+    )
+    near_ids = []
+    offset = 0
+    for place_id in query_ids:
+        count = len(coordinates[place_id])
+        if np.any(distances[offset:offset + count] <= exclusion_meters):
+            near_ids.append(place_id)
+        offset += count
+    return near_ids
 
 def initialize_netvlad(model, places, training_ids, device, args):
     """Initialize NetVLAD centroids via k-means on local features from train places."""
@@ -166,16 +181,17 @@ def initialize_netvlad(model, places, training_ids, device, args):
 def loss_margin(args):
     return args.similarity_margin if args.loss == "cosine" else args.euclidean_margin
 
-def _haversine_meters(coordinates):
-    radians = torch.deg2rad(coordinates.to(dtype=torch.float64))
-    lat = radians[:, 0]
-    dlat = lat[:, None] - lat[None, :]
-    dlon = radians[:, 1, None] - radians[None, :, 1]
-    h = (
-        torch.sin(dlat / 2).square()
-        + torch.cos(lat[:, None]) * torch.cos(lat[None, :]) * torch.sin(dlon / 2).square()
-    ).clamp(0, 1)
-    return 2.0 * 6371000.0 * torch.asin(torch.sqrt(h))
+def _nearby_utm_mask(coordinates, radius, device):
+    if coordinates is None:
+        raise ValueError("UTM coordinates are required for geographic negative filtering.")
+    points = coordinates.detach().cpu().to(dtype=torch.float64).numpy()
+    neighbors = NearestNeighbors(metric="euclidean", algorithm="auto", n_jobs=-1)
+    neighbors.fit(points)
+    matches = neighbors.radius_neighbors(points, radius=radius, return_distance=False)
+    mask = np.zeros((len(points), len(points)), dtype=bool)
+    for index, indices in enumerate(matches):
+        mask[index, indices] = True
+    return torch.as_tensor(mask, device=device)
 
 
 def contrastive_loss(
@@ -209,8 +225,9 @@ def contrastive_loss(
     if negative_mining != "none" or return_mining_stats:
         eligible = labels[:, None].ne(labels[None, :])
     if negative_mining in {"distance", "topk"} or return_mining_stats:
-        distances_m = _haversine_meters(coordinates.to(device=descriptors.device))
-        nearby_negatives = eligible & (distances_m <= negative_exclusion_meters)
+        nearby_negatives = eligible & _nearby_utm_mask(
+            coordinates, negative_exclusion_meters, descriptors.device
+        )
         if negative_mining in {"distance", "topk"}:
             eligible &= ~nearby_negatives
     if negative_mining != "none":

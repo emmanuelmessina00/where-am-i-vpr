@@ -10,7 +10,7 @@ from unittest.mock import patch
 import torch
 from PIL import Image
 
-from datasets.train_dataset import coordinates_from_gsv_path
+from datasets.train_dataset import PlaceDataset, coordinates_from_gsv_path
 from main import main
 from models.aggregators import GeM, NetVLAD, SALAD
 from models.resnet import ResNetDescriptor
@@ -78,9 +78,9 @@ class LossTests(unittest.TestCase):
             [0.6, 0.8], [0.6, 0.8],
         ])
         coordinates = torch.tensor([
-            [0.0, 0.0], [0.0, 0.0],
-            [0.0, 0.0001], [0.0, 0.0001],
-            [0.0, 0.001], [0.0, 0.001],
+            [500000.0, 6100000.0], [500000.0, 6100000.0],
+            [500010.0, 6100000.0], [500010.0, 6100000.0],
+            [500100.0, 6100000.0], [500100.0, 6100000.0],
         ], dtype=torch.float64)
         for objective in ("cosine", "euclidean"):
             with self.subTest(objective=objective):
@@ -114,9 +114,9 @@ class LossTests(unittest.TestCase):
             [0.6, 0.8], [0.6, 0.8],
         ])
         coordinates = torch.tensor([
-            [0.0, 0.0], [0.0, 0.0],
-            [0.0, 0.0001], [0.0, 0.0001],
-            [0.0, 0.001], [0.0, 0.001],
+            [500000.0, 6100000.0], [500000.0, 6100000.0],
+            [500010.0, 6100000.0], [500010.0, 6100000.0],
+            [500100.0, 6100000.0], [500100.0, 6100000.0],
         ], dtype=torch.float64)
         hard_only = contrastive_loss(
             descriptors,
@@ -138,11 +138,61 @@ class LossTests(unittest.TestCase):
         self.assertAlmostEqual(hard_only.item(), 61 / 150, places=6)
         self.assertAlmostEqual(distance_only.item(), 0.28, places=6)
 
-    def test_gsv_coordinates_validate_and_preserve_hemisphere(self):
+    def test_utm_distance_mining_uses_meter_coordinates(self):
+        labels = torch.tensor([0, 0, 1, 1, 2, 2])
+        descriptors = torch.tensor([
+            [1.0, 0.0], [1.0, 0.0],
+            [0.8, 0.6], [0.8, 0.6],
+            [0.6, 0.8], [0.6, 0.8],
+        ])
+        coordinates = torch.tensor([
+            [500000.0, 6100000.0], [500000.0, 6100000.0],
+            [500025.0, 6100000.0], [500025.0, 6100000.0],
+            [500050.01, 6100000.0], [500050.01, 6100000.0],
+        ], dtype=torch.float64)
+        _, stats = contrastive_loss(
+            descriptors,
+            labels,
+            loss="cosine",
+            negative_mining="distance",
+            coordinates=coordinates,
+            negative_exclusion_meters=25,
+            return_pair_stats=True,
+            return_mining_stats=True,
+        )
+        self.assertEqual(stats["within_exclusion_distance_count"].item(), 8)
+        self.assertEqual(stats["excluded_negative_count"].item(), 8)
+        self.assertEqual(stats["eligible_negative_count"].item(), 16)
+
+    def test_geographic_mining_requires_coordinates(self):
+        with self.assertRaisesRegex(ValueError, "UTM coordinates are required"):
+            contrastive_loss(
+                torch.tensor([[1.0, 0.0], [0.0, 1.0]]),
+                torch.tensor([0, 1]),
+                negative_mining="distance",
+            )
+
+    def test_gsv_coordinates_validate_utm(self):
         name = "@0369415.05@6172669.77@21@H@-34.57946@-058.42374@foo@.jpg"
-        self.assertEqual(coordinates_from_gsv_path(name), (-34.57946, -58.42374))
-        with self.assertRaisesRegex(ValueError, "latitude"):
-            coordinates_from_gsv_path("@1@2@3@4@nan@10@foo@.jpg")
+        self.assertEqual(coordinates_from_gsv_path(name), (369415.05, 6172669.77))
+        with self.assertRaisesRegex(ValueError, "UTM"):
+            coordinates_from_gsv_path("@nan@2@3@4@0@10@foo@.jpg")
+
+    def test_place_dataset_emits_utm_coordinates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "@500000@6100000@32@T@-34@-58@pano@place@.jpg"
+            Image.new("RGB", (2, 2)).save(path)
+            dataset = PlaceDataset(
+                {"place": [path]},
+                lambda image: torch.zeros(3, 2, 2),
+                1,
+                include_coordinates=True,
+            )
+            _, _, coordinates = dataset[0]
+            torch.testing.assert_close(
+                coordinates,
+                torch.tensor([[500000.0, 6100000.0]], dtype=torch.float64),
+            )
 
     def test_cosine_loss_matches_linear_hinge(self):
         descriptors = torch.tensor(
@@ -182,12 +232,20 @@ class SplitTests(unittest.TestCase):
     def test_split_moves_validation_places_near_training_places(self):
         # With seed 42 and val_fraction 2/3, "a" is in training and "b", "c" are in validation.
         places = {
-            "a": ["@1@2@32@T@45.00000@7.00000@pano0@a@.jpg"],
-            "b": ["@1@2@32@T@45.00009@7.00000@pano1@b@.jpg"],  # about 10 m from "a"
-            "c": ["@1@2@32@T@46.00000@8.00000@pano2@c@.jpg"],  # far from both
+            "a": ["@500000@6100000@32@T@45.0@7.0@pano0@a@.jpg"],
+            "b": ["@500025@6100000@32@T@46.0@8.0@pano1@b@.jpg"],
+            "c": ["@510000@6100000@32@T@45.0@7.0@pano2@c@.jpg"],
         }
         self.assertEqual(split_places(places, 2 / 3, 42, 0), (["a"], ["b", "c"], 0))
         self.assertEqual(split_places(places, 2 / 3, 42, 25), (["a", "b"], ["c"], 1))
+
+    def test_split_moves_transitively_near_places(self):
+        places = {
+            "a": ["@500000@6100000@32@T@0@0@pano0@a@.jpg"],
+            "b": ["@500020@6100000@32@T@0@0@pano1@b@.jpg"],
+            "c": ["@500040@6100000@32@T@0@0@pano2@c@.jpg"],
+        }
+        self.assertEqual(split_places(places, 2 / 3, 42, 25), (["a", "b", "c"], [], 2))
 
 
 class InterfaceTests(unittest.TestCase):
@@ -206,7 +264,7 @@ class InterfaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             places = {
-                str(i): [root / f"@1@2@1@N@0@{i * 0.01}@image{j}@{i}@.jpg" for j in range(2)]
+                str(i): [root / f"@{500000 + i * 1000}@6100000@1@N@0@{i * 0.01}@image{j}@{i}@.jpg" for j in range(2)]
                 for i in range(6)
             }
             for paths in places.values():

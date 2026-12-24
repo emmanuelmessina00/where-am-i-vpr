@@ -22,9 +22,9 @@ class MiningDiagnosticsTests(unittest.TestCase):
             [0.6, 0.8], [0.6, 0.8],
         ])
         coordinates = torch.tensor([
-            [0.0, 0.0], [0.0, 0.0],
-            [0.0, 0.0001], [0.0, 0.0001],
-            [0.0, 0.001], [0.0, 0.001],
+            [500000.0, 6100000.0], [500000.0, 6100000.0],
+            [500010.0, 6100000.0], [500010.0, 6100000.0],
+            [500100.0, 6100000.0], [500100.0, 6100000.0],
         ], dtype=torch.float64)
         expected = {
             "none": (0, 24, 24, 8),
@@ -103,7 +103,7 @@ class MiningDiagnosticsTests(unittest.TestCase):
             for i in range(6):
                 paths = []
                 for j in range(2):
-                    path = root / f"@1@2@1@N@0@{i * 0.01}@image{j}@{i}@.jpg"
+                    path = root / f"@{500000 + i * 1000}@6100000@1@N@0@{i * 0.01}@image{j}@{i}@.jpg"
                     Image.new("RGB", (2, 2), (i * 30, j * 30, 0)).save(path)
                     paths.append(path)
                 places[str(i)] = paths

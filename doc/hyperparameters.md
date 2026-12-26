@@ -33,8 +33,9 @@ each aggregation is connected to the backbone.
 | `--loss` | `euclidean` | Contrastive objective: `euclidean` or `cosine`. This does not change retrieval ranking. |
 | `--euclidean-margin` | `1.0` | Fixed negative-pair margin in Euclidean descriptor distance, from `0` to `2`. Used only with `--loss euclidean`. |
 | `--similarity-margin` | `0.5` | Fixed negative-pair threshold in cosine similarity, from `-1` to `1`. Used only with `--loss cosine`. |
-| `--learning-rate` | `1e-4` | Adam learning rate. There is no learning-rate schedule in the current training loop. |
-| `--weight-decay` | `1e-4` | Adam weight decay. |
+| `--optimizer` | `adam` | `adam` or `adamw`. When resuming, this must match the saved optimizer. |
+| `--learning-rate` | `1e-4` | Optimizer learning rate. There is no learning-rate schedule in the current training loop. |
+| `--weight-decay` | `1e-4` | L2 penalty with Adam or decoupled weight decay with AdamW. When resuming, this must match the saved value. |
 | `--batch-size` | `32` | Number of **places** per training batch. |
 | `--images-per-place` | `4` | Number of images sampled per place per batch. Together with `--batch-size`, this gives `32 × 4 = 128` images per batch by default. |
 | `--min-images-per-place` | `4` | Minimum number of images a place must have to be eligible for the training/validation split. |
@@ -49,7 +50,6 @@ For details on backbone modes, loss formulas, and model selection, see
 
 ## Fixed settings and evaluation options
 
-- **Optimizer:** Adam, fixed in the [training loop](../training.py). Existing SGD checkpoints cannot be resumed; start a new run in a separate output directory.
 - **Input image size:** `224 × 224`, fixed in the [image transforms](../datasets/transforms.py).
 - **SALAD Sinkhorn iterations:** `3`, fixed in the [SALAD implementation](../models/aggregators.py).
 - **`--eval-batch-size` (`64`) and `--num-workers` (`8`):** operational

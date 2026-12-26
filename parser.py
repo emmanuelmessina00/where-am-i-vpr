@@ -63,6 +63,7 @@ def parse_args(argv=None):
         "--split-exclusion-meters", type=float, default=25.0,
         help="move validation places within this distance of a training place to training (0 keeps the ID-only split)",
     )
+    parser.add_argument("--optimizer", choices=("adam", "adamw"), default="adam")
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument(

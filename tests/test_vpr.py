@@ -370,6 +370,25 @@ class InterfaceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "predates geographic positive selection"):
                     train(args, torch.device("cpu"))
 
+                args.resume = root / "last.pt"
+                args.weight_decay = 0
+                with self.assertRaisesRegex(ValueError, "checkpoint weight decay.*--weight-decay 0"):
+                    train(args, torch.device("cpu"))
+
+                args.weight_decay = 1e-4
+                args.optimizer = "adamw"
+                with self.assertRaisesRegex(ValueError, "optimizer 'adam'.*--optimizer 'adamw'"):
+                    train(args, torch.device("cpu"))
+
+                args.resume = None
+                args.output_dir = root / "adamw"
+                args.epochs = 1
+                train(args, torch.device("cpu"))
+                adamw = torch.load(args.output_dir / "last.pt", weights_only=False)
+                self.assertEqual(adamw["optimizer"], "adamw")
+                history = json.loads((args.output_dir / "training_history.json").read_text())
+                self.assertEqual(history["training_args"]["optimizer"], "adamw")
+
     def test_validate_frozen_reuses_saved_ids_and_seed_without_benchmarks(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

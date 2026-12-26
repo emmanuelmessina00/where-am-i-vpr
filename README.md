@@ -298,6 +298,21 @@ baselines, and writes results under `output-dir/evaluation`. See the
 [paper reference](doc/aggregation_paper_reference.md) for the source settings
 and search-space limitations.
 
+### Train and evaluate the selected aggregation configurations
+
+```bash
+bash bash/run_aggregation_training.sh [train-dir] [data-root] [output-dir] [num-workers]
+```
+
+This runs the four validation-selected `full` configurations from the
+[aggregation tuning report](doc/aggregation_tuning_report.md) for 20 epochs
+each, using Adam with `--weight-decay 9.5e-9` for SALAD and `1e-4` for the
+other layers. It starts from ImageNet weights or resumes from the final run's own
+`last.pt` if present (reuse the same data paths and training configuration).
+It then evaluates each `best.pt` and both frozen GAP baselines. The default output is
+`artifacts/aggregation_training`, with benchmark results in `evaluation/`.
+Set `PYTHON` to override `.venv/bin/python`.
+
 ### Validate the frozen GAP baseline
 
 Evaluate the ImageNet-pretrained ResNet18 + GAP baseline on the same GSV-XS

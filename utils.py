@@ -405,6 +405,7 @@ def build_history_payload(model, current_loss, current_mining, history, best_epo
             "steps_per_epoch": args.steps_per_epoch,
             "batch_size_places": args.batch_size,
             "images_per_place": args.images_per_place,
+            "optimizer": args.optimizer,
             "learning_rate": args.learning_rate,
             "weight_decay": args.weight_decay,
             "seed": args.seed,

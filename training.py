@@ -82,6 +82,20 @@ def train(args, device):
     previous_history = {}
     if args.resume:
         checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
+        saved_optimizer = checkpoint.get("optimizer")
+        if saved_optimizer != args.optimizer:
+            raise ValueError(
+                f"Resume checkpoint optimizer {saved_optimizer!r} does not match "
+                f"--optimizer {args.optimizer!r}; start a new run."
+            )
+        saved_weight_decays = {
+            group["weight_decay"] for group in checkpoint["optimizer_state_dict"]["param_groups"]
+        }
+        if saved_weight_decays != {args.weight_decay}:
+            raise ValueError(
+                f"Resume checkpoint weight decay {sorted(saved_weight_decays)} does not match "
+                f"--weight-decay {args.weight_decay}; start a new run."
+            )
         if history_path.is_file():
             previous_history = json.loads(history_path.read_text())
 
@@ -147,7 +161,8 @@ def train(args, device):
     else:
         initialize_netvlad(model, places, training_ids, device, args)
 
-    optimizer = torch.optim.Adam(
+    optimizer_class = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW}[args.optimizer]
+    optimizer = optimizer_class(
         (parameter for parameter in model.parameters() if parameter.requires_grad),
         lr=args.learning_rate,
         weight_decay=args.weight_decay,

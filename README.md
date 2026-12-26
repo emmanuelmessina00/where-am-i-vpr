@@ -55,9 +55,12 @@ The non-fine-tuned evaluation baselines are ImageNet ResNet18 + GAP, cut at
 NetVLAD centroids are initialized by MiniBatchKMeans on local features sampled
 only from the GSV-XS training split.
 
-SALAD follows the optimal-transport aggregation from the project reference. For
-the ResNet implementation, the global token is obtained by global average
-pooling of the same `conv4` feature map.
+SALAD follows the optimal-transport aggregation from the project reference,
+using three Sinkhorn iterations that update cluster mass before feature mass.
+For the ResNet implementation, the global token is obtained by global average
+pooling of the same `conv4` feature map. Older SALAD checkpoints still load, but
+the new update order changes their descriptors. Retrain SALAD to compare
+results with the aligned implementation and regenerate any cached descriptors.
 
 ## Training
 

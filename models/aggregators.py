@@ -143,8 +143,9 @@ def _log_sinkhorn(scores, dustbin_score, num_iterations=20):
     u = torch.zeros_like(log_source)
     v = torch.zeros_like(log_target)
     for _ in range(num_iterations):
-        u = log_source - torch.logsumexp(log_scores + v.unsqueeze(1), dim=2)
+        # Match reference SALAD: normalize cluster mass before feature mass.
         v = log_target - torch.logsumexp(log_scores + u.unsqueeze(2), dim=1)
+        u = log_source - torch.logsumexp(log_scores + v.unsqueeze(1), dim=2)
     return log_scores + u.unsqueeze(2) + v.unsqueeze(1)
 
 

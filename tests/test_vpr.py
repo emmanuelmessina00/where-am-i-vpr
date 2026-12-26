@@ -15,7 +15,7 @@ from PIL import Image
 from datasets.train_dataset import PlaceDataset, coordinates_from_gsv_path
 from evaluation import validation_recall
 from main import main
-from models.aggregators import GeM, NetVLAD, SALAD
+from models.aggregators import GeM, NetVLAD, SALAD, _log_sinkhorn
 from models.resnet import ResNetDescriptor
 from parser import parse_args
 from training import train
@@ -55,6 +55,27 @@ class AggregatorTests(unittest.TestCase):
         output = layer(torch.randn(2, 256, 4, 4))
         self.assertEqual(output.shape, (2, 48))
         self.assertTrue(torch.isfinite(output).all())
+
+    def test_salad_sinkhorn_matches_reference_after_three_iterations(self):
+        scores = torch.tensor(
+            [[[4., 0.], [3., 1.], [0., 3.], [-2., 0.], [0., -2.]]],
+            dtype=torch.float64,
+        )
+        # Official get_matching_probs output, transposed to feature-major order.
+        expected = scores.new_tensor(
+            [[
+                [0.612330804148, 0.037692085423, 0.349977110429],
+                [0.332395358425, 0.151184745576, 0.516419895999],
+                [0.010029196078, 0.677004498457, 0.312966305465],
+                [0.003899966510, 0.096848261233, 0.899251772257],
+                [0.030618159110, 0.013926183016, 0.955455657874],
+            ]]
+        )
+        assignments = _log_sinkhorn(
+            scores, scores.new_tensor(1.0), num_iterations=3
+        ).exp()
+        # The reference constructs its log-marginals in float32.
+        torch.testing.assert_close(assignments, expected, rtol=0, atol=2e-8)
 
     def test_backbone_training_modes_only_enable_expected_layers(self):
         full = ResNetDescriptor("gem", backbone_training="full")

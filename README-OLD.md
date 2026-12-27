@@ -58,7 +58,7 @@ it, complete the marked model and loss methods:
 - [`ResNetDescriptor.extract_features`](./models/resnet.py): implement the
   required ResNet truncation and return its spatial feature map.
 - [`ResNetDescriptor.gem_pool`](./models/resnet.py): implement GeM pooling.
-  Global average pooling is already available as the `avg` aggregation.
+  Global average pooling is already available as the `gap` aggregation.
 - [`contrastive_loss`](./utils.py): implement the contrastive objective chosen
   for the project and return a differentiable scalar loss.
 

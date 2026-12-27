@@ -90,7 +90,7 @@ class MiningDiagnosticsTests(unittest.TestCase):
             def __init__(self, **kwargs):
                 super().__init__()
                 self.linear = torch.nn.Linear(2, 2, bias=False)
-                self.aggregation = "avg"
+                self.aggregation = "gap"
                 self.aggregation_config = {}
 
             def forward(self, images):
@@ -107,7 +107,7 @@ class MiningDiagnosticsTests(unittest.TestCase):
                     paths.append(path)
                 places[str(i)] = paths
             args = parse_args([
-                "--mode", "train", "--aggregation", "avg", "--output-dir", str(root),
+                "--mode", "train", "--aggregation", "gap", "--output-dir", str(root),
                 "--loss", "euclidean", "--epochs", "1", "--batch-size", "2",
                 "--images-per-place", "2", "--min-images-per-place", "2",
                 "--val-fraction", "0.2", "--steps-per-epoch", "2", "--num-workers", "0",

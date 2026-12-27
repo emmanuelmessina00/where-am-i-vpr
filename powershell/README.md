@@ -33,27 +33,27 @@ Download the datasets as described in the main README. From the repository root,
 in PowerShell, run the desired experiments one at a time:
 
 ```powershell
-.\powershell\train_avg_full_cosine.ps1
-.\powershell\train_avg_conv4_cosine.ps1
-.\powershell\train_avg_full_euclidean.ps1
-.\powershell\train_avg_conv4_euclidean.ps1
+.\powershell\train_gap_full_cosine.ps1
+.\powershell\train_gap_conv4_cosine.ps1
+.\powershell\train_gap_full_euclidean.ps1
+.\powershell\train_gap_conv4_euclidean.ps1
 ```
 
 Once the cosine `conv4` run has created `split.json`, validate the frozen
 baseline on the same split:
 
 ```powershell
-.\powershell\evaluate_avg_frozen.ps1
+.\powershell\evaluate_gap_frozen.ps1
 ```
 
 To train and evaluate the cosine `conv4` negative-mining experiment:
 
 ```powershell
-.\powershell\train_avg_conv4_cosine_mining.ps1
+.\powershell\train_gap_conv4_cosine_mining.ps1
 ```
 
 It selects up to five hard negatives per image after excluding images within
-25 metres, saves to `artifacts/resnet18_avg_conv4_cosine_topk`, and resumes
+25 metres, saves to `artifacts/resnet18_gap_conv4_cosine_topk`, and resumes
 only a compatible `last.pt` from that directory. After successful training,
 it evaluates `best.pt` and the frozen baseline on the test benchmarks, saving
 reports in the run's `results` directory. Use `-HardNegatives` and
@@ -71,8 +71,8 @@ To accommodate the laptop's memory and CPUs, you can adjust the parameters
 8 workers):
 
 ```powershell
-.\powershell\train_avg_conv4_cosine.ps1 -BatchSize 8 -EvalBatchSize 16 -NumWorkers 0
-.\powershell\evaluate_avg_frozen.ps1 -EvalBatchSize 16 -NumWorkers 0
+.\powershell\train_gap_conv4_cosine.ps1 -BatchSize 8 -EvalBatchSize 16 -NumWorkers 0
+.\powershell\evaluate_gap_frozen.ps1 -EvalBatchSize 16 -NumWorkers 0
 ```
 
 Changing the training batch size changes the experiment and may prevent
@@ -81,4 +81,4 @@ training settings for consistent comparisons. To select a specific interpreter,
 pass `-Python "C:\path\python.exe"` to any of the experiment scripts.
 If the PowerShell execution policy blocks the scripts, check its local
 configuration or launch a single execution with
-`powershell -ExecutionPolicy Bypass -File .\powershell\train_avg_conv4_cosine.ps1`.
+`powershell -ExecutionPolicy Bypass -File .\powershell\train_gap_conv4_cosine.ps1`.

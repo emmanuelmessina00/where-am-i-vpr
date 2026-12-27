@@ -54,7 +54,7 @@ def model_kwargs(args):
 def frozen_baseline(device, backbone_cut="conv4"):
     """Build the frozen ImageNet ResNet18 + GAP baseline, cut after conv4 or conv5."""
     return ResNetDescriptor(
-        "avg",
+        "gap",
         pretrained=True,
         backbone_training="frozen",
         backbone_name="resnet18",

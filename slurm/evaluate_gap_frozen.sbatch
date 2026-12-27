@@ -24,15 +24,15 @@ fi
 cd "${PROJECT_DIR}"
 export PYTHONUNBUFFERED=1
 
-SPLIT="artifacts/resnet18_avg_conv4_cosine/split.json"
+SPLIT="artifacts/resnet18_gap_conv4_cosine/split.json"
 if [[ ! -f "${SPLIT}" ]]; then
-  echo "Error: ${SPLIT} is missing. Run slurm/train_avg_conv4_cosine.sbatch first." >&2
+  echo "Error: ${SPLIT} is missing. Run slurm/train_gap_conv4_cosine.sbatch first." >&2
   exit 1
 fi
 
 "${PYTHON}" main.py --mode validate-frozen \
   --train-dir data/gsv_xs/train \
   --split "${SPLIT}" \
-  --output-dir artifacts/resnet18_avg_frozen \
+  --output-dir artifacts/resnet18_gap_frozen \
   --eval-batch-size 64 \
   --num-workers 8

@@ -9,7 +9,7 @@ DATA_ROOT="${2:-$PROJECT_DIR/data}"
 OUTPUT_DIR="${3:-$PROJECT_DIR/artifacts/aggregation_training}"
 NUM_WORKERS="${4:-8}"
 PYTHON="${PYTHON:-$PROJECT_DIR/.venv/bin/python}"
-AGGREGATIONS=(avg gem netvlad salad)
+AGGREGATIONS=(gap gem netvlad salad)
 
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
     echo "Python executable not found: $PYTHON" >&2
@@ -71,7 +71,7 @@ checkpoint_args=()
 for aggregation in "${AGGREGATIONS[@]}"; do
     weight_decay=1e-4
     case "$aggregation" in
-        avg)
+        gap)
             layer_args=(--learning-rate 1e-4 --no-data-augmentation)
             ;;
         gem)

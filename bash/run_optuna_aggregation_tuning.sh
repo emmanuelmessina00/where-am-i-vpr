@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+TRAIN_DIR="${1:-$PROJECT_DIR/data/gsv_xs/train}"
+OUTPUT_DIR="${2:-$PROJECT_DIR/artifacts/optuna_aggregation_tuning_discrete}"
+N_TRIALS="${3:-20}"
+NUM_WORKERS="${4:-8}"
+PYTHON="${PYTHON:-$PROJECT_DIR/.venv/bin/python}"
+STRATEGY="${STRATEGY:-full}"
+
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "Python executable not found: $PYTHON" >&2
+    exit 1
+fi
+if [[ ! -d "$TRAIN_DIR" ]]; then
+    echo "Training directory does not exist: $TRAIN_DIR" >&2
+    exit 1
+fi
+if [[ ! "$N_TRIALS" =~ ^[0-9]+$ || "$N_TRIALS" =~ ^0+$ ]]; then
+    echo "Number of trials must be a positive integer: $N_TRIALS" >&2
+    exit 1
+fi
+if [[ ! "$NUM_WORKERS" =~ ^[0-9]+$ ]]; then
+    echo "Number of workers must be a non-negative integer: $NUM_WORKERS" >&2
+    exit 1
+fi
+if [[ "$STRATEGY" != full && "$STRATEGY" != conv4 ]]; then
+    echo "STRATEGY must be full or conv4." >&2
+    exit 1
+fi
+
+TRAIN_DIR="$(cd -- "$TRAIN_DIR" && pwd)"
+mkdir -p -- "$OUTPUT_DIR"
+OUTPUT_DIR="$(cd -- "$OUTPUT_DIR" && pwd)"
+
+for aggregation in gap gem netvlad salad; do
+    echo "=== Optuna random search: $aggregation ($STRATEGY, $N_TRIALS additional trials) ==="
+    "$PYTHON" -u "$PROJECT_DIR/tune_optuna.py" \
+        --aggregation "$aggregation" \
+        --backbone-training "$STRATEGY" \
+        --train-dir "$TRAIN_DIR" \
+        --output-dir "$OUTPUT_DIR/$aggregation" \
+        --n-trials "$N_TRIALS" \
+        --num-workers "$NUM_WORKERS"
+done

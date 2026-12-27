@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#SBATCH --job-name=vpr-gap-full-euclidean
+#SBATCH --job-name=vpr-gap-conv4-euclidean
 #SBATCH --partition=gpu_a40
 #SBATCH --exclude=compute-5-11
 #SBATCH --nodes=1
@@ -24,7 +24,7 @@ fi
 cd "${PROJECT_DIR}"
 export PYTHONUNBUFFERED=1
 
-OUTPUT_DIR="artifacts/resnet18_avg_full_euclidean"
+OUTPUT_DIR="artifacts/resnet18_gap_conv4_euclidean"
 RESUME_ARGS=()
 if [[ -f "${OUTPUT_DIR}/last.pt" ]]; then
   RESUME_ARGS=(--resume "${OUTPUT_DIR}/last.pt")
@@ -32,8 +32,8 @@ fi
 
 "${PYTHON}" main.py --mode train \
   --loss euclidean \
-  --aggregation avg \
-  --backbone-training full \
+  --aggregation gap \
+  --backbone-training conv4 \
   --train-dir data/gsv_xs/train \
   --output-dir "${OUTPUT_DIR}" \
   --epochs 6 \

@@ -30,7 +30,7 @@ class ResNetDescriptor(nn.Module):
             raise ValueError(f"Unsupported backbone: {backbone_name}")
         if backbone_training not in {"frozen", "full", "conv4"}:
             raise ValueError(f"Unsupported backbone training mode: {backbone_training}")
-        if aggregation not in {"gem", "avg", "netvlad", "salad"}:
+        if aggregation not in {"gem", "gap", "netvlad", "salad"}:
             raise ValueError(f"Unsupported aggregation: {aggregation}")
         if backbone_cut not in {"conv4", "conv5"}:
             raise ValueError(f"Unsupported backbone cut: {backbone_cut}")
@@ -66,7 +66,7 @@ class ResNetDescriptor(nn.Module):
             "salad_dropout": float(salad_dropout),
         }
 
-        if aggregation == "avg":
+        if aggregation == "gap":
             self.pool = nn.AdaptiveAvgPool2d(1)
             self.output_dim = self.feature_dim
         elif aggregation == "gem":

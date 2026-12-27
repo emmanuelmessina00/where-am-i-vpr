@@ -17,6 +17,37 @@ BASH = (
 
 @unittest.skipUnless(BASH and Path(BASH).is_file(), "Bash is required")
 class AggregationTuningScriptTests(unittest.TestCase):
+    def test_optuna_search_uses_gap_for_the_first_aggregation(self):
+        with tempfile.TemporaryDirectory(prefix="optuna test ") as directory:
+            root = Path(directory)
+            train = root / "train"
+            train.mkdir()
+            fake_python = root / "fake-python"
+            fake_python.write_text("""#!/usr/bin/env bash
+set -euo pipefail
+shift 2
+while (($#)); do
+    if [[ "$1" == --aggregation ]]; then
+        printf '%s\\n' "$2" >> "$MOCK_LOG"
+    fi
+    shift 2
+done
+""", encoding="utf-8", newline="\n")
+            fake_python.chmod(0o755)
+            log = root / "calls.log"
+            subprocess.run(
+                [
+                    str(BASH), str(PROJECT_DIR / "bash" / "run_optuna_aggregation_tuning.sh"),
+                    str(train), str(root / "output"), "1", "0",
+                ],
+                env={**os.environ, "PYTHON": str(fake_python), "MOCK_LOG": str(log)},
+                check=True, capture_output=True, text=True,
+            )
+            self.assertEqual(
+                log.read_text(encoding="utf-8").splitlines(),
+                ["gap", "gem", "netvlad", "salad"],
+            )
+
     def test_runs_all_searches_before_evaluating_their_winners(self):
         with tempfile.TemporaryDirectory(prefix="aggregation test ") as directory:
             root = Path(directory)
@@ -81,11 +112,11 @@ fi
             )
             calls = log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(calls[:5], [
-                "tune avg conv4", "tune gem conv4", "tune netvlad conv4",
+                "tune gap conv4", "tune gem conv4", "tune netvlad conv4",
                 "tune salad conv4", "evaluate",
             ])
             self.assertEqual(calls.count("--checkpoint"), 4)
-            for aggregation in ("avg", "gem", "netvlad", "salad"):
+            for aggregation in ("gap", "gem", "netvlad", "salad"):
                 self.assertTrue(any(
                     aggregation in value and value.endswith("best.pt") for value in calls[5:]
                 ))
@@ -101,7 +132,7 @@ fi
             )
             self.assertEqual(failed.returncode, 7)
             self.assertEqual(log.read_text(encoding="utf-8").splitlines(), [
-                "tune avg conv4", "tune gem conv4", "tune netvlad conv4",
+                "tune gap conv4", "tune gem conv4", "tune netvlad conv4",
             ])
 
 

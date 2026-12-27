@@ -21,7 +21,7 @@ try {
         throw "Python could not use CUDA. Check the environment, PyTorch installation, and NVIDIA driver."
     }
 
-    $outputDir = "artifacts\resnet18_avg_conv4_cosine_topk"
+    $outputDir = "artifacts\resnet18_gap_conv4_cosine_topk"
     $resumeArgs = @()
     $lastCheckpoint = Join-Path $outputDir "last.pt"
     if (Test-Path -LiteralPath $lastCheckpoint -PathType Leaf) {
@@ -30,7 +30,7 @@ try {
     $distance = $ExclusionMeters.ToString([System.Globalization.CultureInfo]::InvariantCulture)
     & $Python -u main.py --mode train `
         --loss cosine `
-        --aggregation avg `
+        --aggregation gap `
         --backbone-training conv4 `
         --train-dir data\gsv_xs\train `
         --output-dir $outputDir `

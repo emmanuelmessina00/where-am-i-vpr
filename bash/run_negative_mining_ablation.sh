@@ -27,7 +27,7 @@ COMMON_ARGS=(
     --mode train
     --train-dir "$TRAIN_DIR"
     --backbone resnet18
-    --aggregation avg
+    --aggregation gap
     --backbone-training full
     --loss euclidean
     --learning-rate 1e-4

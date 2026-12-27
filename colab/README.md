@@ -80,7 +80,7 @@ hash is written at the top of every log. Pushing is not needed.
 Quick check, a few steps only:
 
 ```bash
-./colab/run.sh main.py --mode train --aggregation avg \
+./colab/run.sh main.py --mode train --aggregation gap \
   --epochs 1 --steps-per-epoch 20 --num-workers 2 \
   --output-dir artifacts/colab_check
 ```
@@ -89,7 +89,7 @@ Best `full` configuration from [`doc/adam_geo_search.md`](../doc/adam_geo_search
 
 ```bash
 ./colab/run.sh main.py --mode train \
-  --aggregation avg \
+  --aggregation gap \
   --backbone-training full \
   --loss euclidean \
   --euclidean-margin 1.25 \
@@ -99,16 +99,16 @@ Best `full` configuration from [`doc/adam_geo_search.md`](../doc/adam_geo_search
   --no-data-augmentation \
   --epochs 6 \
   --num-workers 2 \
-  --output-dir artifacts/colab_avg_full_tuned
+  --output-dir artifacts/colab_gap_full_tuned
 ```
 
 Evaluate it on the test sets:
 
 ```bash
 ./colab/run.sh main.py --mode evaluate \
-  --checkpoint artifacts/colab_avg_full_tuned/best.pt \
+  --checkpoint artifacts/colab_gap_full_tuned/best.pt \
   --num-workers 2 \
-  --output-dir artifacts/colab_avg_full_tuned
+  --output-dir artifacts/colab_gap_full_tuned
 ```
 
 The standard T4 machine has two CPUs, hence `--num-workers 2`.
@@ -123,10 +123,10 @@ The standard T4 machine has two CPUs, hence `--num-workers 2`.
 To copy a result file to the local machine:
 
 ```bash
-mkdir -p artifacts/colab_avg_full_tuned
+mkdir -p artifacts/colab_gap_full_tuned
 colab download -s vpr \
-  content/where-am-i-vpr/artifacts/colab_avg_full_tuned/training_history.json \
-  artifacts/colab_avg_full_tuned/training_history.json
+  content/where-am-i-vpr/artifacts/colab_gap_full_tuned/training_history.json \
+  artifacts/colab_gap_full_tuned/training_history.json
 ```
 
 ## Disconnections, cancelling and resuming

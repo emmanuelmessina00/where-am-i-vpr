@@ -8,10 +8,34 @@ from pathlib import Path
 from unittest.mock import patch
 
 from parser import parse_args
-from tune import AGGREGATION_SEARCH_SPACE, _run_trial, main
+from tune import AGGREGATION_SEARCH_SPACE, SEARCH_SPACE, _run_trial, main
 
 
 class TuningTests(unittest.TestCase):
+    def test_reuses_legacy_avg_history_for_gap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            trial_dir = Path(directory) / "trial"
+            trial_dir.mkdir()
+            config = {name: values[0] for name, values in SEARCH_SPACE.items()}
+            (trial_dir / "training_history.json").write_text(json.dumps({
+                "backbone_training": "full",
+                "aggregation": "avg",
+                "training_args": {
+                    "learning_rate": config["learning-rate"],
+                    "split_exclusion_meters": 25.0,
+                },
+                "negative_mining": {"hard_negatives": config["hard-negatives"]},
+                "loss": {"margin": config["euclidean-margin"]},
+                "data_augmentation": config["data-augmentation"],
+                "history": [{"epoch": epoch} for epoch in range(1, 7)],
+                "best_validation_R@1": 71.0,
+                "best_epoch": 6,
+            }), encoding="utf-8")
+            with patch("tune.subprocess.run") as run:
+                trial = _run_trial(trial_dir, "full", "baseline", config, Path(directory), "gap")
+            run.assert_not_called()
+            self.assertEqual(trial.recall, 71.0)
+
     def test_strategies_option_searches_only_the_chosen_strategy(self):
         strategies = []
 

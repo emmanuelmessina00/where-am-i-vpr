@@ -21,7 +21,7 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--aggregation",
-        choices=("avg", "gem", "netvlad", "salad"),
+        choices=("gap", "gem", "netvlad", "salad"),
         default="gem",
         help="descriptor aggregation strategy",
     )

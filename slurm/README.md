@@ -5,19 +5,19 @@ From the `where-am-i-vpr` directory, submit:
 ```bash
 cd ADVML/where-am-i-vpr
 # Cosine contrastive loss
-sbatch slurm/train_avg_full_cosine.sbatch
-sbatch slurm/train_avg_conv4_cosine.sbatch
+sbatch slurm/train_gap_full_cosine.sbatch
+sbatch slurm/train_gap_conv4_cosine.sbatch
 
 # Euclidean contrastive loss
-sbatch slurm/train_avg_full_euclidean.sbatch
-sbatch slurm/train_avg_conv4_euclidean.sbatch
+sbatch slurm/train_gap_full_euclidean.sbatch
+sbatch slurm/train_gap_conv4_euclidean.sbatch
 ```
 
 Once the cosine `conv4` job has written
-`artifacts/resnet18_avg_conv4_cosine/split.json`, submit:
+`artifacts/resnet18_gap_conv4_cosine/split.json`, submit:
 
 ```bash
-sbatch slurm/evaluate_avg_frozen.sbatch
+sbatch slurm/evaluate_gap_frozen.sbatch
 ```
 
 The jobs use one GPU from the `gpu_a40` partition, eight CPUs, 48 GB RAM, and a
@@ -30,14 +30,14 @@ directory.
 
 Cosine jobs use `--loss cosine` with the default `--similarity-margin 0.5`;
 Euclidean jobs use `--loss euclidean` with the default `--euclidean-margin 1.0`.
-Each job writes to `artifacts/resnet18_avg_<backbone>_<loss>` and includes
+Each job writes to `artifacts/resnet18_gap_<backbone>_<loss>` and includes
 the loss in its SLURM job name for the logs. Each job resumes only from
 `last.pt` in its own directory and requires the same loss and margin.
 
-`evaluate_avg_frozen.sbatch` validates the ImageNet-pretrained GAP baseline
+`evaluate_gap_frozen.sbatch` validates the ImageNet-pretrained GAP baseline
 on GSV-XS with the cosine `conv4` run's validation place IDs and seed. It runs
 neither training nor test benchmarks and writes
-`artifacts/resnet18_avg_frozen/frozen_validation.json`.
+`artifacts/resnet18_gap_frozen/frozen_validation.json`.
 
 The training jobs use the same seed, split configuration, batch construction
 and step budget, so their validation Recall@1 can be compared directly.

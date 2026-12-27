@@ -11,7 +11,7 @@ set, without inspecting the test datasets.
 ## `full`
 
 ```bash
-python main.py --mode train --aggregation avg --backbone-training full ...
+python main.py --mode train --aggregation gap --backbone-training full ...
 ```
 
 All parameters of the backbone from `conv1` through `conv4`, as well as those of
@@ -23,7 +23,7 @@ more sensitive to the learning rate.
 ## `conv4`
 
 ```bash
-python main.py --mode train --aggregation avg --backbone-training conv4 ...
+python main.py --mode train --aggregation gap --backbone-training conv4 ...
 ```
 
 `conv1`, `conv2`, and `conv3` remain frozen; only `conv4` and the aggregator are
@@ -39,7 +39,7 @@ python main.py --mode train --aggregation gem --backbone-training frozen ...
 
 No ResNet parameter is updated: only the aggregator parameters are trained.
 This is useful for measuring the specific contribution of GeM, NetVLAD, or
-SALAD to the ImageNet feature extractor. `avg --backbone-training frozen` is
+SALAD to the ImageNet feature extractor. `gap --backbone-training frozen` is
 not a valid training run because it contains no trainable parameters; the GAP
 baseline is evaluated directly in pretrained mode.
 

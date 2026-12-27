@@ -20,9 +20,9 @@ $projectDir = Split-Path -Parent $PSScriptRoot
 Push-Location $projectDir
 try {
     if ($Mode -eq "validate-frozen") {
-        $split = "artifacts\resnet18_avg_conv4_cosine\split.json"
+        $split = "artifacts\resnet18_gap_conv4_cosine\split.json"
         if (-not (Test-Path -LiteralPath $split -PathType Leaf)) {
-            throw "$split is missing. Run powershell\train_avg_conv4_cosine.ps1 first."
+            throw "$split is missing. Run powershell\train_gap_conv4_cosine.ps1 first."
         }
     }
 
@@ -35,7 +35,7 @@ try {
         & $Python -u main.py --mode validate-frozen `
             --train-dir data\gsv_xs\train `
             --split $split `
-            --output-dir artifacts\resnet18_avg_frozen `
+            --output-dir artifacts\resnet18_gap_frozen `
             --eval-batch-size $EvalBatchSize `
             --num-workers $NumWorkers
         if ($LASTEXITCODE -ne 0) {
@@ -44,7 +44,7 @@ try {
         return
     }
 
-    $outputDir = "artifacts\resnet18_avg_${Backbone}_${Loss}"
+    $outputDir = "artifacts\resnet18_gap_${Backbone}_${Loss}"
     $resumeArgs = @()
     $lastCheckpoint = Join-Path $outputDir "last.pt"
     if (Test-Path -LiteralPath $lastCheckpoint -PathType Leaf) {
@@ -53,7 +53,7 @@ try {
 
     & $Python -u main.py --mode train `
         --loss $Loss `
-        --aggregation avg `
+        --aggregation gap `
         --backbone-training $Backbone `
         --train-dir data\gsv_xs\train `
         --output-dir $outputDir `

@@ -11,6 +11,7 @@ requires-python = ">=3.10"
 dependencies = [
     "gdown>=5.2",
     "numpy>=1.24",
+    "optuna>=4,<5",
     "Pillow>=9.5",
     "scikit-learn>=1.2",
     "torch>=2.2",
@@ -21,7 +22,7 @@ dependencies = [
 vpr-project = "main:main"
 
 [tool.setuptools]
-py-modules = ["download_datasets", "evaluation", "main", "parser", "training", "utils"]
+py-modules = ["download_datasets", "evaluation", "main", "parser", "training", "tune", "tune_optuna", "utils"]
 
 [tool.setuptools.packages.find]
 where = ["."]

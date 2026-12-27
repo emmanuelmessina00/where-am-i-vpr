@@ -218,6 +218,53 @@ Resume rejects a different loss or margin in the checkpoint or in any
 existing training history. To switch objectives, start a new run without
 `--resume` and use a separate output directory.
 
+### Optuna random hyperparameter search
+
+```bash
+python tune_optuna.py --aggregation salad --n-trials 20 --num-workers 8 \
+  --output-dir artifacts/optuna_random_salad
+```
+
+This searches configurations jointly with Optuna's `RandomSampler`, maximizing
+the best GSV-XS validation Recall@1. It defaults to SALAD and full-backbone
+training; `--aggregation gap`, `gem`, or `netvlad` selects another layer.
+It samples the learning rate, optimizer, weight decay, batch size, hard-negative
+count, loss margin, augmentation, and the layer parameters listed below.
+All parameters are sampled from finite sets. The learning-rate options are
+`1e-4`, `1e-5`, `3e-5`, `3e-4`, and `1e-3` from `tune.py`, plus `6e-5`
+from the paper-inspired run. Batch sizes are 32 or 60 places,
+and weight decay is selected from `0`, `9.5e-9`, `1e-6`, and `1e-4`.
+Random sampling can repeat a configuration. No pruning is applied.
+The CLI and newly generated metadata use `gap` for global average pooling.
+Existing checkpoints using the earlier label remain readable.
+Each trial uses seed 42, six epochs, and at most 1,000 batches per epoch.
+Different batch sizes change the number of images and mining candidates, so
+equal epochs do not imply equal computational cost. Large configurations may
+require substantial GPU memory. No test benchmarks run.
+
+The output directory contains `study.db`, per-trial training logs, histories
+and checkpoints, and `best.json` with the validation-selected configuration.
+`--n-trials` adds that many trials to an existing study; the data path, layer,
+backbone strategy, budget and search seed must remain unchanged. Interrupted
+trials are not resumed: subsequent invocations start new trials. Do not run
+multiple processes against the same output directory. Test the final choice
+on held-out benchmarks only after tuning and model selection are complete.
+Studies created with an earlier learning-rate search space cannot be continued
+with this search; use a new output directory.
+
+To run the Optuna search sequentially for all four aggregators:
+
+```bash
+bash bash/run_optuna_aggregation_tuning.sh [train-dir] [output-dir] [n-trials] [num-workers]
+```
+
+By default this runs 20 additional trials per aggregator, writing separate
+studies under `artifacts/optuna_aggregation_tuning_discrete/<aggregation>`. Set
+`STRATEGY=conv4` to search with that backbone strategy, or `PYTHON` to select
+another interpreter. Re-running adds the requested number of trials to each
+existing study, including aggregators that completed in an earlier run.
+This script does not evaluate the test benchmarks.
+
 ### Sequential hyperparameter search
 
 ```bash
@@ -313,6 +360,20 @@ It then evaluates each `best.pt` and both frozen GAP baselines. The default outp
 `artifacts/aggregation_training`, with benchmark results in `evaluation/`.
 Set `PYTHON` to override `.venv/bin/python`.
 
+### Train SALAD with paper aggregation settings
+
+```bash
+bash bash/run_salad_paper_training.sh [train-dir] [output-dir] [num-workers]
+```
+
+The six-epoch run uses the paper's main SALAD dimensions, dropout, AdamW,
+initial learning rate, weight decay, and batch size. It retains this project's
+ResNet18, GSV-XS data, contrastive loss, and constant learning rate rather than
+reproducing the complete paper pipeline. The output directory must be new;
+by default it is `artifacts/salad_paper_training`. Set `PYTHON` to override
+`.venv/bin/python`. Training output and errors are saved both to `train.log`
+in the output directory and to a uniquely named file in `log/`.
+
 ### Validate the frozen GAP baseline
 
 Evaluate the ImageNet-pretrained ResNet18 + GAP baseline on the same GSV-XS
@@ -322,14 +383,14 @@ test benchmarks:
 ```bash
 python main.py --mode validate-frozen \
   --train-dir data/gsv_xs/train \
-  --split artifacts/resnet18_avg_conv4_cosine/split.json \
-  --output-dir artifacts/resnet18_avg_frozen
+  --split artifacts/resnet18_gap_conv4_cosine/split.json \
+  --output-dir artifacts/resnet18_gap_frozen
 
 python main.py --mode validate-frozen \
   --backbone-cut conv5 \
   --train-dir data/gsv_xs/train \
-  --split artifacts/resnet18_avg_conv4_cosine/split.json \
-  --output-dir artifacts/resnet18_avg_frozen_conv5
+  --split artifacts/resnet18_gap_conv4_cosine/split.json \
+  --output-dir artifacts/resnet18_gap_frozen_conv5
 ```
 
 `--backbone-cut` selects the last ResNet18 block kept: `conv4` (default, 256-D)

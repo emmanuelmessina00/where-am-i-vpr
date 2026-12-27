@@ -35,6 +35,8 @@ def main(argv=None):
                 f"{checkpoint.get('backbone')}; ResNet18 is required."
             )
         aggregation = checkpoint.get("aggregation", "gem")
+        if aggregation == "avg":
+            aggregation = "gap"
         saved_aggregation_config = checkpoint.get("aggregation_config", {})
         tuned = ResNetDescriptor(
             aggregation,

@@ -1,5 +1,6 @@
 """Unit tests for aggregators, loss/mining math, checkpointing, and frozen validation."""
 
+import io
 import json
 import math
 from pathlib import Path
@@ -24,13 +25,19 @@ from utils import contrastive_loss, save_checkpoint, seed_everything, split_plac
 
 class AggregatorTests(unittest.TestCase):
     # Verify conv4 truncation, aggregation shapes/gradients, and backbone freezing.
+    def test_gap_is_the_cli_aggregation_name(self):
+        args = parse_args(["--mode", "train", "--aggregation", "gap"])
+        self.assertEqual(args.aggregation, "gap")
+        with patch("sys.stderr", new_callable=io.StringIO), self.assertRaises(SystemExit):
+            parse_args(["--mode", "train", "--aggregation", "avg"])
+
     def test_resnet_stops_after_conv4(self):
-        model = ResNetDescriptor("avg", backbone_training="frozen")
+        model = ResNetDescriptor("gap", backbone_training="frozen")
         features = model.extract_features(torch.rand(1, 3, 224, 224))
         self.assertEqual(features.shape, (1, 256, 14, 14))
 
     def test_resnet_conv5_cut_returns_512_dimensions(self):
-        model = ResNetDescriptor("avg", backbone_training="frozen", backbone_cut="conv5")
+        model = ResNetDescriptor("gap", backbone_training="frozen", backbone_cut="conv5")
         images = torch.rand(1, 3, 224, 224)
         self.assertEqual(model.extract_features(images).shape, (1, 512, 7, 7))
         self.assertEqual(model(images).shape, (1, 512))
@@ -309,7 +316,7 @@ class InterfaceTests(unittest.TestCase):
             def __init__(self, **kwargs):
                 super().__init__()
                 self.linear = torch.nn.Linear(2, 2, bias=False)
-                self.aggregation = "avg"
+                self.aggregation = "gap"
                 self.aggregation_config = {}
 
             def forward(self, images):
@@ -326,7 +333,7 @@ class InterfaceTests(unittest.TestCase):
                     Image.new("RGB", (2, 2), (10, 20, 30)).save(path)
 
             args = parse_args([
-                "--mode", "train", "--aggregation", "avg", "--output-dir", str(root),
+                "--mode", "train", "--aggregation", "gap", "--output-dir", str(root),
                 "--loss", "cosine", "--epochs", "1", "--batch-size", "2",
                 "--images-per-place", "2", "--min-images-per-place", "2",
                 "--val-fraction", "0.2", "--steps-per-epoch", "2", "--num-workers", "0",
@@ -415,7 +422,7 @@ class InterfaceTests(unittest.TestCase):
                         "--backbone-cut", cut,
                     ])
                     descriptor.assert_called_once_with(
-                        "avg", pretrained=True, backbone_training="frozen",
+                        "gap", pretrained=True, backbone_training="frozen",
                         backbone_name="resnet18", backbone_cut=cut,
                     )
                     recall.assert_called_once()
@@ -430,7 +437,7 @@ class InterfaceTests(unittest.TestCase):
 
     def test_evaluate_lists_both_frozen_baselines(self):
         def random_baseline(device, backbone_cut="conv4"):
-            return ResNetDescriptor("avg", backbone_training="frozen", backbone_cut=backbone_cut)
+            return ResNetDescriptor("gap", backbone_training="frozen", backbone_cut=backbone_cut)
 
         with tempfile.TemporaryDirectory() as directory:
             with (
@@ -444,6 +451,27 @@ class InterfaceTests(unittest.TestCase):
             "ImageNet ResNet18 + GAP (conv4)": 256,
             "ImageNet ResNet18 + GAP (conv5)": 512,
         })
+
+    def test_evaluate_legacy_avg_checkpoint_as_gap(self):
+        model = ResNetDescriptor("gap", backbone_training="frozen")
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "legacy.pt"
+            torch.save({
+                "backbone_training": "frozen",
+                "aggregation": "avg",
+                "model_state_dict": model.state_dict(),
+            }, checkpoint)
+            output = Path(directory) / "output"
+            with (
+                patch("main.frozen_baseline", return_value=model),
+                patch("main.evaluate_benchmarks", return_value={}),
+            ):
+                main(["--mode", "evaluate", "--checkpoint", str(checkpoint),
+                      "--output-dir", str(output)])
+            results = json.loads((output / "results.json").read_text())
+            trained = [value for name, value in results.items() if name.startswith("GSV-XS")]
+            self.assertEqual(len(trained), 1)
+            self.assertEqual(trained[0]["metadata"]["aggregation"], "gap")
 
     def test_markdown_report_contains_all_recall_columns(self):
         results = {

@@ -17,7 +17,7 @@ SEARCH_SPACE = {
     "data-augmentation": (True, False),
 }
 AGGREGATION_SEARCH_SPACE = {
-    "avg": {},
+    "gap": {},
     "gem": {
         "gem-p": (3.0, 1.0, 2.0, 4.0),
     },
@@ -81,13 +81,15 @@ def _run_trial(directory, strategy, stage, config, train_dir, aggregation):
         }
         actual = {
             "backbone": existing_history.get("backbone_training"),
-            "aggregation": existing_history.get("aggregation", "avg"),
+            "aggregation": existing_history.get("aggregation", "gap"),
             "learning_rate": existing_history.get("training_args", {}).get("learning_rate"),
             "hard_negatives": existing_history.get("negative_mining", {}).get("hard_negatives"),
             "euclidean_margin": existing_history.get("loss", {}).get("margin"),
             "data_augmentation": existing_history.get("data_augmentation", True),
             "split_exclusion_meters": existing_history.get("training_args", {}).get("split_exclusion_meters"),
         }
+        if actual["aggregation"] == "avg":
+            actual["aggregation"] = "gap"
         for name in AGGREGATION_SEARCH_SPACE[aggregation]:
             key = name.replace("-", "_")
             expected[key] = config[name]
@@ -169,8 +171,8 @@ def _write_report(path, trials, winners, aggregation):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--aggregation", choices=tuple(AGGREGATION_SEARCH_SPACE), default="avg",
-        help="aggregation layer to tune (default: avg/GAP)",
+        "--aggregation", choices=tuple(AGGREGATION_SEARCH_SPACE), default="gap",
+        help="aggregation layer to tune (default: gap)",
     )
     parser.add_argument(
         "--strategies", nargs="+", choices=STRATEGIES, default=STRATEGIES,

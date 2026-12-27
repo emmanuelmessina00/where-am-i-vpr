@@ -42,7 +42,7 @@ OUTPUT_DIR="$(cd -- "$OUTPUT_DIR" && pwd)"
 cd "$PROJECT_DIR"
 
 checkpoint_args=()
-for aggregation in avg gem netvlad salad; do
+for aggregation in gap gem netvlad salad; do
     run_dir="$OUTPUT_DIR/$aggregation"
     echo "=== Tuning $aggregation ($STRATEGY) ==="
     "$PYTHON" -u "$PROJECT_DIR/tune.py" \

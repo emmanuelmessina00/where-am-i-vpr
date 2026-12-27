@@ -6,12 +6,12 @@ request six epochs instead of the CLI default of three.
 
 ## Aggregation-specific hyperparameters
 
-Select the aggregation with `--aggregation`: `avg` (GAP), `gem` (default),
+Select the aggregation with `--aggregation`: `gap` (GAP), `gem` (default),
 `netvlad`, or `salad`.
 
 | Aggregation | Option | Default | Meaning |
 | --- | --- | ---: | --- |
-| GAP (`avg`) | None | — | Global average pooling has no trainable parameters. With a frozen backbone, it is an inference-only baseline. |
+| GAP (`gap`) | None | — | Global average pooling has no trainable parameters. With a frozen backbone, it is an inference-only baseline. |
 | GeM (`gem`) | `--gem-p` | `3.0` | **Initial value of the trainable pooling exponent.** At `p = 1` the power mean reduces to the arithmetic mean; higher values give larger activations more weight. The exponent is learned during training, even with a frozen backbone. |
 | NetVLAD (`netvlad`) | `--netvlad-clusters` | `64` | Fixed number of clusters. The descriptor has `256 × clusters` components. The cluster count is not learned; the centroids themselves are trainable. |
 | NetVLAD | `--netvlad-init-images` | `256` | Maximum number of training images sampled during k-means initialization. This controls initialization only; the centroids and assignment layer are trained afterward. |

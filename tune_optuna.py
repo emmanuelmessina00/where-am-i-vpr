@@ -131,6 +131,7 @@ def main(argv=None):
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/optuna_random_discrete"))
     parser.add_argument("--n-trials", type=int, default=20, help="additional trials to run")
+    parser.add_argument("--batch-id", help="reuse the same completed-trial budget on retries")
     parser.add_argument("--epochs", type=int, default=6)
     parser.add_argument("--steps-per-epoch", type=int, default=1000)
     parser.add_argument("--num-workers", type=int, default=8)
@@ -170,7 +171,20 @@ def main(argv=None):
     elif saved_settings != settings:
         raise ValueError("Study settings differ from this invocation; use a new output directory")
 
-    for _ in range(args.n_trials):
+    remaining_trials = args.n_trials
+    if args.batch_id is not None:
+        completed_trials = len(study.get_trials(
+            deepcopy=False, states=(optuna.trial.TrialState.COMPLETE,)
+        ))
+        batch = study.user_attrs.get("trial_batch")
+        if batch is None or batch["id"] != args.batch_id:
+            batch = {"id": args.batch_id, "target": completed_trials + args.n_trials}
+            study.set_user_attr("trial_batch", batch)
+        remaining_trials = max(0, batch["target"] - completed_trials)
+        if remaining_trials == 0:
+            write_best(study, study.best_trial, args.output_dir)
+
+    for _ in range(remaining_trials):
         sampler_seed = (args.search_seed + len(study.trials)) % (2**32)
         study.sampler = optuna.samplers.RandomSampler(seed=sampler_seed)
         study.optimize(

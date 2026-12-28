@@ -258,10 +258,14 @@ To run the Optuna search sequentially for all four aggregators:
 bash bash/run_optuna_aggregation_tuning.sh [train-dir] [output-dir] [n-trials] [num-workers]
 ```
 
-By default this runs 20 additional trials per aggregator, writing separate
+By default this completes 20 additional trials per aggregator, writing separate
 studies under `artifacts/optuna_aggregation_tuning_discrete/<aggregation>`. Set
 `STRATEGY=conv4` to search with that backbone strategy, or `PYTHON` to select
-another interpreter. Re-running adds the requested number of trials to each
+another interpreter. If Optuna fails, the script retries the current aggregator
+up to three times, keeping completed trials and starting only as many new trials
+as needed to reach the original budget. Failed or interrupted training is not
+resumed from a checkpoint. If all retries fail, the script exits with the last
+error. Re-running the script adds the requested number of trials to each
 existing study, including aggregators that completed in an earlier run.
 This script does not evaluate the test benchmarks.
 

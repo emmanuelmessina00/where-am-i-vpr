@@ -9,9 +9,37 @@ from unittest.mock import patch
 
 from parser import parse_args
 from tune import AGGREGATION_SEARCH_SPACE, SEARCH_SPACE, _run_trial, main
+from tune_optuna import main as optuna_main
 
 
 class TuningTests(unittest.TestCase):
+    def test_optuna_batch_retry_only_completes_the_remaining_trials(self):
+        trial_numbers = []
+
+        def fake_trial(trial, args, study):
+            trial_numbers.append(trial.number)
+            if trial.number == 2:
+                raise RuntimeError("training failed")
+            trial.set_user_attr("best_epoch", 1)
+            trial.set_user_attr("checkpoint", "best.pt")
+            return float(trial.number)
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "study"
+            args = ["--train-dir", directory, "--output-dir", str(output)]
+            batch = ["--batch-id", "retry-batch", "--n-trials", "2"]
+            with patch("tune_optuna.run_trial", side_effect=fake_trial), contextlib.redirect_stdout(io.StringIO()):
+                optuna_main([*args, "--n-trials", "1"])
+                with self.assertRaisesRegex(RuntimeError, "training failed"):
+                    optuna_main([*args, *batch])
+                optuna_main([*args, *batch])
+                (output / "best.json").unlink()
+                optuna_main([*args, *batch])
+                self.assertEqual(trial_numbers, [0, 1, 2, 3])
+                self.assertEqual(json.loads((output / "best.json").read_text())["trial"], 3)
+                optuna_main([*args, "--batch-id", "new-batch", "--n-trials", "2"])
+            self.assertEqual(trial_numbers, [0, 1, 2, 3, 4, 5])
+
     def test_reuses_legacy_avg_history_for_gap(self):
         with tempfile.TemporaryDirectory() as directory:
             trial_dir = Path(directory) / "trial"

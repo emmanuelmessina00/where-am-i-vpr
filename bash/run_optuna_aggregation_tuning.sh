@@ -35,14 +35,29 @@ fi
 TRAIN_DIR="$(cd -- "$TRAIN_DIR" && pwd)"
 mkdir -p -- "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd -- "$OUTPUT_DIR" && pwd)"
+BATCH_ID="$("$PYTHON" -c 'from uuid import uuid4; print(uuid4())')"
+MAX_RETRIES=3
 
 for aggregation in gap gem netvlad salad; do
     echo "=== Optuna random search: $aggregation ($STRATEGY, $N_TRIALS additional trials) ==="
-    "$PYTHON" -u "$PROJECT_DIR/tune_optuna.py" \
-        --aggregation "$aggregation" \
-        --backbone-training "$STRATEGY" \
-        --train-dir "$TRAIN_DIR" \
-        --output-dir "$OUTPUT_DIR/$aggregation" \
-        --n-trials "$N_TRIALS" \
-        --num-workers "$NUM_WORKERS"
+    for ((retry = 0; retry <= MAX_RETRIES; retry++)); do
+        if "$PYTHON" -u "$PROJECT_DIR/tune_optuna.py" \
+            --aggregation "$aggregation" \
+            --backbone-training "$STRATEGY" \
+            --train-dir "$TRAIN_DIR" \
+            --output-dir "$OUTPUT_DIR/$aggregation" \
+            --n-trials "$N_TRIALS" \
+            --num-workers "$NUM_WORKERS" \
+            --batch-id "$BATCH_ID"; then
+            break
+        else
+            status=$?
+        fi
+
+        if ((retry == MAX_RETRIES)); then
+            echo "Optuna failed for $aggregation after $MAX_RETRIES retries (exit $status)." >&2
+            exit "$status"
+        fi
+        echo "Optuna failed for $aggregation (exit $status); retry $((retry + 1))/$MAX_RETRIES." >&2
+    done
 done

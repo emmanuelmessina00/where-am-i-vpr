@@ -119,9 +119,11 @@ From the project root, run all four aggregation searches with:
 bash bash/run_optuna_aggregation_tuning.sh [train-dir] [output-dir] [n-trials] [num-workers]
 ```
 
-By default this adds 20 trials per aggregator, each with six epochs and at
-most 1,000 batches per epoch, using validation R@1 for selection. Re-running
-adds trials to each existing study. Compare search methods under an explicitly
+By default this completes 20 trials per aggregator, each with six epochs and at
+most 1,000 batches per epoch, using validation R@1 for selection. On failure it
+reuses the study for up to three retries without counting failed trials toward
+the budget. Re-running the script adds trials to each existing study. Compare
+search methods under an explicitly
 matched compute budget and repeat promising configurations with multiple
 seeds; use held-out test benchmarks only after tuning and model selection.
 

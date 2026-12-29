@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 TRAIN_DIR="${1:-$PROJECT_DIR/data/gsv_xs/train}"
-OUTPUT_DIR="${2:-$PROJECT_DIR/artifacts/salad_paper_training}"
+OUTPUT_DIR="${2:-$PROJECT_DIR/artifacts/haversine_salad_paper_training}"
 NUM_WORKERS="${3:-8}"
 PYTHON="${PYTHON:-$PROJECT_DIR/.venv/bin/python}"
 

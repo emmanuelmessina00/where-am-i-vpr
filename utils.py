@@ -10,9 +10,13 @@ from sklearn.neighbors import NearestNeighbors
 from torch.utils.data import DataLoader
 
 from datasets.test_dataset import PathDataset, coordinates_from_paths
-from datasets.train_dataset import coordinates_from_gsv_path
+from datasets.train_dataset import latlon_from_gsv_path
 from datasets.transforms import make_transform
 from models import ResNetDescriptor
+
+
+TRAINING_GEOGRAPHIC_METRIC = "haversine"
+EARTH_RADIUS_METERS = 6_371_000.0
 
 
 # --- General & I/O ---
@@ -99,15 +103,14 @@ def split_places(places, val_fraction, seed, exclusion_meters=0.0):
     training_ids = sorted(shuffled_ids[val_count:].tolist())
     moved_count = 0
     if exclusion_meters > 0:
-        coordinates = {
-            place_id: np.asarray(
-                [coordinates_from_gsv_path(path) for path in places[place_id]],
-                dtype=np.float64,
+        radians = {
+            place_id: np.deg2rad(
+                [latlon_from_gsv_path(path) for path in places[place_id]]
             )
             for place_id in all_ids
         }
         near_ids = _places_near(
-            validation_ids, training_ids, coordinates, exclusion_meters
+            validation_ids, training_ids, radians, exclusion_meters
         )
         # A moved place can be near another validation place, so check again against the moved ones.
         while near_ids:
@@ -115,25 +118,25 @@ def split_places(places, val_fraction, seed, exclusion_meters=0.0):
             training_ids = sorted(training_ids + near_ids)
             validation_ids = [place_id for place_id in validation_ids if place_id not in near_ids]
             near_ids = _places_near(
-                validation_ids, near_ids, coordinates, exclusion_meters
+                validation_ids, near_ids, radians, exclusion_meters
             )
     return training_ids, validation_ids, moved_count
 
-def _places_near(query_ids, reference_ids, coordinates, exclusion_meters):
+def _places_near(query_ids, reference_ids, radians, exclusion_meters):
     """Return the query places with an image within exclusion_meters of a reference image."""
     if not query_ids:
         return []
-    neighbors = NearestNeighbors(metric="euclidean", algorithm="auto", n_jobs=-1)
-    neighbors.fit(np.concatenate([coordinates[place_id] for place_id in reference_ids]))
+    neighbors = NearestNeighbors(n_neighbors=1, metric=TRAINING_GEOGRAPHIC_METRIC)
+    neighbors.fit(np.concatenate([radians[place_id] for place_id in reference_ids]))
     distances, _ = neighbors.kneighbors(
-        np.concatenate([coordinates[place_id] for place_id in query_ids]),
-        n_neighbors=1,
+        np.concatenate([radians[place_id] for place_id in query_ids]),
     )
+    radius = exclusion_meters / EARTH_RADIUS_METERS
     near_ids = []
     offset = 0
     for place_id in query_ids:
-        count = len(coordinates[place_id])
-        if np.any(distances[offset:offset + count] <= exclusion_meters):
+        count = len(radians[place_id])
+        if np.any(distances[offset:offset + count] <= radius):
             near_ids.append(place_id)
         offset += count
     return near_ids
@@ -181,13 +184,10 @@ def initialize_netvlad(model, places, training_ids, device, args):
 def loss_margin(args):
     return args.similarity_margin if args.loss == "cosine" else args.euclidean_margin
 
-def _nearby_utm_mask(coordinates, radius, device):
-    if coordinates is None:
-        raise ValueError("UTM coordinates are required for geographic pair selection.")
-    points = coordinates.detach().cpu().to(dtype=torch.float64).numpy()
-    neighbors = NearestNeighbors(metric="euclidean", algorithm="auto", n_jobs=-1)
-    neighbors.fit(points)
-    matches = neighbors.radius_neighbors(points, radius=radius, return_distance=False)
+def _nearby_haversine_mask(neighbors, points, radius_meters, device):
+    matches = neighbors.radius_neighbors(
+        points, radius=radius_meters / EARTH_RADIUS_METERS, return_distance=False,
+    )
     mask = np.zeros((len(points), len(points)), dtype=bool)
     for index, indices in enumerate(matches):
         mask[index, indices] = True
@@ -207,17 +207,22 @@ def contrastive_loss(
     negative_exclusion_meters=25.0,
     return_mining_stats=False,
 ):
-    """Average positive and negative terms; optionally return detached similarity/mining stats."""
+    """Average loss terms for geographic pairs given latitude/longitude in degrees."""
     if margin is None:
         margin = 0.5 if loss == "cosine" else 1.0
 
     if coordinates is None or coordinates.shape != (len(descriptors), 2):
-        raise ValueError("UTM coordinates are required for every descriptor as an Nx2 tensor.")
+        raise ValueError("Latitude/longitude coordinates are required as an Nx2 tensor in degrees.")
+    latlon = coordinates.detach().cpu().to(dtype=torch.float64).numpy()
+    if not (np.abs(latlon) <= (90.0, 180.0)).all():
+        raise ValueError("Latitude/longitude coordinates must be finite and in range.")
+    points = np.deg2rad(latlon)
+    neighbors = NearestNeighbors(metric=TRAINING_GEOGRAPHIC_METRIC).fit(points)
     row, col = torch.triu_indices(
         len(descriptors), len(descriptors), offset=1, device=descriptors.device
     )
-    positive_pairs = _nearby_utm_mask(
-        coordinates, positive_distance_meters, descriptors.device
+    positive_pairs = _nearby_haversine_mask(
+        neighbors, points, positive_distance_meters, descriptors.device
     )
     positive_mask = positive_pairs[row, col]
     negative_mask = ~positive_mask
@@ -234,8 +239,8 @@ def contrastive_loss(
     if negative_mining != "none" or return_mining_stats:
         eligible = ~positive_pairs
     if negative_mining in {"distance", "topk"} or return_mining_stats:
-        nearby_negatives = eligible & _nearby_utm_mask(
-            coordinates, negative_exclusion_meters, descriptors.device
+        nearby_negatives = eligible & _nearby_haversine_mask(
+            neighbors, points, negative_exclusion_meters, descriptors.device
         )
         if negative_mining in {"distance", "topk"}:
             eligible &= ~nearby_negatives
@@ -435,6 +440,7 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
         "aggregation": args.aggregation,
         "aggregation_config": dict(model.aggregation_config),
         "loss": loss_metadata(args.loss, loss_margin(args)),
+        "geographic_distance_metric": TRAINING_GEOGRAPHIC_METRIC,
         "positive_distance_threshold_m": args.positive_dist_threshold,
         "negative_mining": mining_metadata(args),
         "data_augmentation": args.data_augmentation,
@@ -499,15 +505,21 @@ def recall_at_n(
     threshold,
     *,
     device=None,
+    use_haversine=False,
 ):
-    # Geographic positives within threshold; cosine similarity ranks candidates.
-    neighbors = NearestNeighbors(n_jobs=-1)
-    neighbors.fit(coordinates_from_paths(database_paths))
-    positives = neighbors.radius_neighbors(
-        coordinates_from_paths(query_paths),
-        radius=threshold,
-        return_distance=False,
-    )
+    """Rank by visual similarity using UTM test or Haversine GSV-XS positives."""
+    if use_haversine:
+        metric = TRAINING_GEOGRAPHIC_METRIC
+        database_coordinates = np.deg2rad([latlon_from_gsv_path(path) for path in database_paths])
+        query_coordinates = np.deg2rad([latlon_from_gsv_path(path) for path in query_paths])
+        radius = threshold / EARTH_RADIUS_METERS
+    else:
+        metric = "euclidean"
+        database_coordinates = coordinates_from_paths(database_paths)
+        query_coordinates = coordinates_from_paths(query_paths)
+        radius = threshold
+    neighbors = NearestNeighbors(metric=metric, n_jobs=-1).fit(database_coordinates)
+    positives = neighbors.radius_neighbors(query_coordinates, radius=radius, return_distance=False)
     no_positive_queries = sum(len(indices) == 0 for indices in positives)
     k = min(max(RECALL_VALUES), len(database_paths))
     if device is None:

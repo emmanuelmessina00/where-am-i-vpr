@@ -43,7 +43,7 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--positive-dist-threshold", type=float, default=25.0,
-        help="maximum UTM distance in metres for positive pairs in training and evaluation",
+        help="maximum distance in metres for positive pairs (Haversine for GSV-XS, UTM for external tests)",
     )
     parser.add_argument("--eval-batch-size", type=int, default=64)
     parser.add_argument("--num-workers", type=int, default=8)

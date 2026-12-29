@@ -59,7 +59,7 @@ def validation_recall(model, places, validation_ids, device, args):
     )
     metrics = recall_at_n(
         gallery, queries, gallery_paths, query_paths, args.positive_dist_threshold,
-        device=device,
+        device=device, use_haversine=True,
     )
     return [metrics[f"R@{value}"] for value in RECALL_VALUES]
 

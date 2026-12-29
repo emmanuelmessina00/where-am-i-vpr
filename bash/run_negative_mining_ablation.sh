@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 TRAIN_DIR="${1:-$PROJECT_DIR/data/gsv_xs/train}"
-OUTPUT_DIR="${2:-$PROJECT_DIR/artifacts/negative_mining_ablation_geographic_positives}"
+OUTPUT_DIR="${2:-$PROJECT_DIR/artifacts/haversine_negative_mining_ablation_geographic_positives}"
 PYTHON="${PYTHON:-.venv/bin/python}"
 
 if [[ ! -d "$TRAIN_DIR" ]]; then

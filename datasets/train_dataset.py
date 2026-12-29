@@ -1,7 +1,6 @@
 """GSV-XS place-grouped data for contrastive training."""
 
 import random
-import math
 from collections import defaultdict
 from pathlib import Path
 
@@ -27,15 +26,16 @@ def group_gsv_images(train_dir, min_images_per_place):
     }
 
 
-def coordinates_from_gsv_path(path):
+def latlon_from_gsv_path(path):
+    """Read latitude and longitude in degrees from a GSV-XS filename."""
     fields = Path(path).name.split("@")
     try:
-        easting, northing = float(fields[1]), float(fields[2])
+        latitude, longitude = float(fields[5]), float(fields[6])
     except (IndexError, ValueError) as exc:
-        raise ValueError(f"Cannot read UTM coordinates from GSV-XS filename: {path}") from exc
-    if not math.isfinite(easting) or not math.isfinite(northing):
-        raise ValueError(f"Invalid UTM coordinates in GSV-XS filename: {path}")
-    return easting, northing
+        raise ValueError(f"Cannot read latitude and longitude from GSV-XS filename: {path}") from exc
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise ValueError(f"Invalid latitude or longitude in GSV-XS filename: {path}")
+    return latitude, longitude
 
 
 class PlaceDataset(Dataset):
@@ -67,7 +67,7 @@ class PlaceDataset(Dataset):
         labels = torch.full((self.images_per_place,), index, dtype=torch.long)
         if self.include_coordinates:
             coordinates = torch.tensor(
-                [coordinates_from_gsv_path(path) for path in paths],
+                [latlon_from_gsv_path(path) for path in paths],
                 dtype=torch.float64,
             )
             return torch.stack(images), labels, coordinates

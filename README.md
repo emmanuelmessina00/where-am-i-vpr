@@ -67,9 +67,13 @@ results with the aligned implementation and regenerate any cached descriptors.
 Create a deterministic place-disjoint split and train one aggregation. Validation
 places with an image within 25 m of a training image (`--split-exclusion-meters`)
 are moved to training, so validation is also geographically separate from training.
-The geographic split, optional negative filtering, and test evaluation use
-Euclidean distance on UTM easting/northing coordinates in metres. Coordinates
-being compared must use the same UTM zone and hemisphere.
+The geographic split, training pair selection (including negative filtering),
+and GSV-XS validation use Haversine distance on the latitude and longitude in
+the image filenames. External test benchmarks (SF-XS, Tokyo-XS, SVOX) still use
+Euclidean distance on UTM easting/northing coordinates.
+
+The launchers in `bash/` default to `artifacts/haversine_*` to keep these runs
+separate from older runs. An explicit `output-dir` argument overrides the default.
 
 ```bash
 python main.py --mode train \
@@ -99,7 +103,7 @@ python main.py --mode train --aggregation salad \
 ```
 
 Batch elements are places and each place contributes four images by default.
-Positive image pairs are those at most 25 m apart in UTM coordinates, regardless
+Positive image pairs are those at most 25 m apart by Haversine distance, regardless
 of place ID; other pairs are negative. `--positive-dist-threshold` changes this
 threshold for training, validation and test evaluation.
 Training images use RandAugment by default (`--data-augmentation`). Pass
@@ -197,9 +201,8 @@ configuration and loss metadata.
 ### Resume
 
 Use the original settings, including the same `--loss` and corresponding
-margin and `--positive-dist-threshold`. Checkpoints from before geographic
-positive selection cannot be resumed because they used a different training
-objective and validation metric.
+margin and `--positive-dist-threshold`. Start a new training run instead of
+resuming a checkpoint created before training switched to Haversine.
 Repeat `--no-data-augmentation` when resuming a run that disabled it.
 Checkpoints and history record the setting; older runs without it are treated
 as having augmentation enabled. Set the new total epoch target:
@@ -259,7 +262,7 @@ bash bash/run_optuna_aggregation_tuning.sh [train-dir] [output-dir] [n-trials] [
 ```
 
 By default this completes 20 additional trials per aggregator, writing separate
-studies under `artifacts/optuna_aggregation_tuning_discrete/<aggregation>`. Set
+studies under `artifacts/haversine_optuna_aggregation_tuning_discrete/<aggregation>`. Set
 `STRATEGY=conv4` to search with that backbone strategy, or `PYTHON` to select
 another interpreter. If Optuna fails, the script retries the current aggregator
 up to three times, keeping completed trials and starting only as many new trials
@@ -333,19 +336,21 @@ The directory holds each trial's history and checkpoints and, on completion,
 `report.md` with the full comparison and a winning checkpoint for each strategy.
 It also writes `winners.json` with the validation-selected checkpoints.
 
-To tune all four aggregations and then evaluate their selected checkpoints:
+To tune all four aggregations without evaluating the test benchmarks:
 
 ```bash
-bash bash/run_aggregation_tuning.sh [train-dir] [data-root] [output-dir] [num-workers]
+bash bash/run_aggregation_tuning.sh [train-dir] [output-dir] [num-workers]
 ```
 
 By default this uses the previously selected `full` fine-tuning strategy for
 every aggregation. Set `STRATEGY=conv4` to use that strategy consistently
 instead, and `PYTHON` to override `.venv/bin/python`. Shared training settings
-are searched again for each aggregation. The script requires the GSV-XS
-training directory and all evaluation benchmark directories before it starts.
-It evaluates only after all four searches finish, alongside the two frozen GAP
-baselines, and writes results under `output-dir/evaluation`. See the
+are searched again for each aggregation. The script only needs the GSV-XS
+training directory and writes the per-aggregation reports and validation-selected
+checkpoints under `artifacts/haversine_aggregation_tuning` by default. On failure
+it retries the current aggregation up to three times in the same directory,
+reusing completed trials and resuming interrupted trials with a checkpoint.
+If all retries fail, it exits with the last error. See the
 [paper reference](doc/aggregation_paper_reference.md) for the source settings
 and search-space limitations.
 
@@ -361,7 +366,7 @@ each, using Adam with `--weight-decay 9.5e-9` for SALAD and `1e-4` for the
 other layers. It starts from ImageNet weights or resumes from the final run's own
 `last.pt` if present (reuse the same data paths and training configuration).
 It then evaluates each `best.pt` and both frozen GAP baselines. The default output is
-`artifacts/aggregation_training`, with benchmark results in `evaluation/`.
+`artifacts/haversine_aggregation_training`, with benchmark results in `evaluation/`.
 Set `PYTHON` to override `.venv/bin/python`.
 
 To train the best configurations across the sequential, paper-inspired and
@@ -378,7 +383,7 @@ each. It then evaluates all four validation-selected `best.pt` checkpoints and
 both frozen GAP baselines on SF-XS, Tokyo-XS and the five SVOX test subsets.
 Results and the evaluation log are written under `evaluation/`; training logs
 are saved per layer. The output directory must be new (default:
-`artifacts/selected_aggregation_training`); interrupted runs are not resumed.
+`artifacts/haversine_selected_aggregation_training`); interrupted runs are not resumed.
 The 60-place batch can require substantial GPU memory. Set `PYTHON` to choose
 another interpreter.
 
@@ -392,7 +397,7 @@ The six-epoch run uses the paper's main SALAD dimensions, dropout, AdamW,
 initial learning rate, weight decay, and batch size. It retains this project's
 ResNet18, GSV-XS data, contrastive loss, and constant learning rate rather than
 reproducing the complete paper pipeline. The output directory must be new;
-by default it is `artifacts/salad_paper_training`. Set `PYTHON` to override
+by default it is `artifacts/haversine_salad_paper_training`. Set `PYTHON` to override
 `.venv/bin/python`. Training output and errors are saved both to `train.log`
 in the output directory and to a uniquely named file in `log/`.
 

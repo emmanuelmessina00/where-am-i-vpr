@@ -28,6 +28,7 @@ set -euo pipefail
 if [[ "$1" == -c ]]; then
     exec "$REAL_PYTHON" "$@"
 fi
+[[ "$1" == -u && "$2" == */tune_optuna.py ]] || exit 97
 shift 2
 while (($#)); do
     case "$1" in
@@ -70,92 +71,60 @@ fi
                     self.assertEqual(list(aggregations), ["gap", *["gem"] * 4, *remaining])
                     self.assertEqual(len(set(batch_ids)), 1)
 
-    def test_runs_all_searches_before_evaluating_their_winners(self):
+    def test_runs_all_searches_without_test_datasets_or_evaluation(self):
         with tempfile.TemporaryDirectory(prefix="aggregation test ") as directory:
             root = Path(directory)
             train = root / "train"
             train.mkdir()
-            data = root / "data"
-            for name in (
-                "sf_xs/test/database", "sf_xs/test/queries",
-                "tokyo_xs/test/database", "tokyo_xs/test/queries",
-                "svox/images/test/gallery", "svox/images/test/queries_snow",
-                "svox/images/test/queries_rain", "svox/images/test/queries_sun",
-                "svox/images/test/queries_night", "svox/images/test/queries_overcast",
-            ):
-                (data / name).mkdir(parents=True)
-
             fake_python = root / "fake-python"
             fake_python.write_text("""#!/usr/bin/env bash
 set -euo pipefail
-if [[ "$1" == -c ]]; then
-    exec "$REAL_PYTHON" "$@"
-fi
-shift
-script="$1"
-shift
-if [[ "$script" == *tune.py ]]; then
-    while (($#)); do
-        case "$1" in
-            --aggregation) aggregation="$2" ;;
-            --strategies) strategy="$2" ;;
-            --output-dir) output="$2" ;;
-        esac
-        shift 2
-    done
-    printf 'tune %s %s\\n' "$aggregation" "$strategy" >> "$MOCK_LOG"
-    if [[ "$aggregation" == "${FAIL_AGG:-}" ]]; then
+[[ "$1" == -u && "$2" == */tune.py ]] || exit 97
+shift 2
+while (($#)); do
+    case "$1" in
+        --aggregation) aggregation="$2" ;;
+        --strategies) strategy="$2" ;;
+        --output-dir) output="$2" ;;
+        --num-workers) workers="$2" ;;
+    esac
+    shift 2
+done
+printf 'tune %s %s %s\\n' "$aggregation" "$strategy" "$workers" >> "$MOCK_LOG"
+if [[ "$aggregation" == netvlad ]]; then
+    attempts="$(grep -c '^tune netvlad ' "$MOCK_LOG")"
+    if ((attempts <= FAILURES)); then
         exit 7
     fi
-    mkdir -p "$output/winner"
-    touch "$output/winner/best.pt"
-    printf '{"%s":{"checkpoint":"winner/best.pt"}}\\n' "$strategy" > "$output/winners.json"
-else
-    printf 'evaluate\\n' >> "$MOCK_LOG"
-    printf '%s\\n' "$@" >> "$MOCK_LOG"
 fi
+mkdir -p "$output"
 """, encoding="utf-8", newline="\n")
             fake_python.chmod(0o755)
-            log = root / "calls.log"
-            environment = {
-                **os.environ,
-                "PYTHON": str(fake_python),
-                "REAL_PYTHON": sys.executable,
-                "MOCK_LOG": str(log),
-                "STRATEGY": "conv4",
-            }
-            output = root / "results"
-            subprocess.run(
-                [
-                    str(BASH), str(PROJECT_DIR / "bash" / "run_aggregation_tuning.sh"),
-                    str(train), str(data), str(output), "2",
-                ],
-                env=environment, check=True, capture_output=True, text=True,
-            )
-            calls = log.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(calls[:5], [
-                "tune gap conv4", "tune gem conv4", "tune netvlad conv4",
-                "tune salad conv4", "evaluate",
-            ])
-            self.assertEqual(calls.count("--checkpoint"), 4)
-            for aggregation in ("gap", "gem", "netvlad", "salad"):
-                self.assertTrue(any(
-                    aggregation in value and value.endswith("best.pt") for value in calls[5:]
-                ))
-
-            log.unlink()
-            environment["FAIL_AGG"] = "netvlad"
-            failed = subprocess.run(
-                [
-                    str(BASH), str(PROJECT_DIR / "bash" / "run_aggregation_tuning.sh"),
-                    str(train), str(data), str(root / "failed"), "2",
-                ],
-                env=environment, capture_output=True, text=True,
-            )
-            self.assertEqual(failed.returncode, 7)
-            self.assertEqual(log.read_text(encoding="utf-8").splitlines(), [
-                "tune gap conv4", "tune gem conv4", "tune netvlad conv4",
-            ])
+            for failures, status in ((0, 0), (3, 0), (4, 7)):
+                with self.subTest(failures=failures):
+                    log = root / f"calls-{failures}.log"
+                    output = root / f"results-{failures}"
+                    result = subprocess.run(
+                        [
+                            str(BASH), str(PROJECT_DIR / "bash" / "run_aggregation_tuning.sh"),
+                            str(train), str(output), "2",
+                        ],
+                        env={
+                            **os.environ, "PYTHON": str(fake_python),
+                            "MOCK_LOG": str(log), "STRATEGY": "conv4", "FAILURES": str(failures),
+                        },
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    attempts = ["gap", "gem", *["netvlad"] * min(failures + 1, 4)]
+                    completed = {"gap", "gem"}
+                    if status == 0:
+                        attempts.append("salad")
+                        completed.update(("netvlad", "salad"))
+                    self.assertEqual(log.read_text(encoding="utf-8").splitlines(), [
+                        f"tune {aggregation} conv4 2" for aggregation in attempts
+                    ])
+                    self.assertEqual({path.name for path in output.iterdir()}, completed)
 
 
 if __name__ == "__main__":

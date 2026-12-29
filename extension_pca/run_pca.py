@@ -20,7 +20,7 @@ from utils import (
     load_model_from_checkpoint,
     plot_recall_curves,
     recall_at_n,
-    write_pca_markdown,
+    write_pca_markdown, seed_everything,
 )
 
 def _list_images(folder):
@@ -50,37 +50,80 @@ def _sample_pairs(place_ids, num_pairs, seed=42):
     ]
     return np.asarray(pos_pairs, dtype=np.int64), np.asarray(neg_pairs, dtype=np.int64)
 
+def _load_training_split_paths(all_places, split_path, max_train_images=None, seed=42):
+    if not split_path.is_file():
+        raise FileNotFoundError(
+            f"split.json not found at {split_path}. Pass --split explicitly."
+        )
+    split_data = json.loads(split_path.read_text(encoding="utf-8"))
+    training_ids = set(split_data["training_place_ids"])
+
+    train_places = {
+        pid: paths for pid, paths in all_places.items() if pid in training_ids
+    }
+    if not train_places:
+        raise ValueError(f"No training places from {split_path} found in training dir.")
+
+    selected_pids = sorted(train_places)
+    if max_train_images is not None:
+        rng = np.random.default_rng(seed)
+        rng.shuffle(selected_pids)
+
+    train_paths, train_place_ids = [], []
+    used_places = 0
+    for pid in selected_pids:
+        for p in train_places[pid]:
+            train_paths.append(p)
+            train_place_ids.append(pid)
+        used_places += 1
+        if max_train_images is not None and len(train_paths) >= max_train_images:
+            break
+
+    return train_paths, train_place_ids, used_places
 
 def run_pca(argv=None):
     args = parse_args(argv)
+    if not args.checkpoint:
+        raise ValueError("Provide at least one --checkpoint.")
+
+    seed_everything(args.seed)
     output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    # Preparing dataset
-    places = group_gsv_images(args.train_dir, min_images_per_place=2)
-
-    if not places:
+    # Index GSV-XS places once; each checkpoint filters to its own split.json training_place_ids
+    all_places = group_gsv_images(args.train_dir, min_images_per_place=2)
+    if not all_places:
         raise FileNotFoundError(f"No places found in {args.train_dir}")
-    train_paths, train_place_ids = [], []
-    for pid, paths in places.items():
-        for p in paths:
-            train_paths.append(p)
-            train_place_ids.append(pid)
-    pos_pairs, neg_pairs = _sample_pairs(train_place_ids, args.pca_num_pairs, seed=args.seed)
 
     results = {}
     for ckpt in args.checkpoint:
-        # From the checkpoint we extract model, descriptors
         name = ckpt.parent.name
+        split_path = args.split or (ckpt.parent / "split.json")
+        train_paths, train_place_ids, num_train_places = _load_training_split_paths(
+            all_places,
+            split_path,
+            max_train_images=args.pca_max_train_images,
+            seed=args.seed,
+        )
+        pos_pairs, neg_pairs = _sample_pairs(
+            train_place_ids, args.pca_num_pairs, seed=args.seed
+        )
+
+        print(
+            f"[{name}] Loading checkpoint and extracting {len(train_paths)} train descriptors "
+            f"from {num_train_places} training places ({split_path})...",
+            flush=True,
+        )
         model = load_model_from_checkpoint(ckpt, device)
 
         X_train = extract_descriptors(
             model, train_paths, device, args.eval_batch_size, args.num_workers
         )
         orig_dim = X_train.shape[1]
-        dims = [d for d in args.pca_dims if d < orig_dim] #filtering dimensions grower than model requires
+        dims = [d for d in args.pca_dims if d < orig_dim]
 
+        print(f"[{name}] Extracting benchmark descriptors (orig_dim={orig_dim})...", flush=True)
         eval_data = {}
         for dataset_name, db_folder, query_sets in benchmark_sets(args.data_root):
             db_paths = _list_images(db_folder)
@@ -94,14 +137,14 @@ def run_pca(argv=None):
                 )
                 eval_data[(dataset_name, subset_name)] = (db_desc, q_desc, db_paths, q_paths)
 
-        # Fitting of the methods PCA, PCA + Whitening, Learned Whitening
+        # Fit PCA, PCA + Whitening, and Learned Whitening strictly on the training split
+        print(f"[{name}] Fitting PCA / PCAWhitening / LearnedWhitening (max_dim={max(dims)})...", flush=True)
         max_dim = max(dims)
         pca = PCA(max_dim=max_dim).fit(X_train)
         pcaw = PCAWhitening(max_dim=max_dim, eps=args.pca_eps).fit(X_train)
         lw = LearnedWhitening(max_dim=max_dim, eps=args.pca_eps).fit(X_train, pos_pairs, neg_pairs)
 
         runs = []
-        #evaluation with original methods using recall_at_n
         for (ds, sub), (db_d, q_d, db_p, q_p) in eval_data.items():
             metrics = recall_at_n(db_d, q_d, db_p, q_p, args.positive_dist_threshold)
             runs.append({
@@ -109,7 +152,6 @@ def run_pca(argv=None):
                 **compute_storage_stats(orig_dim, orig_dim, len(db_d)), **metrics,
             })
 
-        # The same thing but with PCA, PCA + Whitening, Learned Whitening
         for method, tf in [("pca", pca), ("pca_whitening", pcaw), ("learned_whitening", lw)]:
             for d in dims:
                 for (ds, sub), (db_d, q_d, db_p, q_p) in eval_data.items():
@@ -122,19 +164,26 @@ def run_pca(argv=None):
                     })
 
         results[name] = {
-            "metadata": {"original_dim": orig_dim, "bytes_per_float": 4},
+            "metadata": {
+                "original_dim": orig_dim,
+                "bytes_per_float": 4,
+                "split": str(split_path),
+                "train_places": num_train_places,
+                "train_images": len(train_paths),
+            },
             "runs": runs,
         }
 
-        #Plots with (dataset, subset)
         for ds, sub in eval_data:
             subset_runs = [r for r in runs if r["dataset"] == ds and r["subset"] == sub]
             plot_recall_curves(
                 subset_runs, f"{name} - {ds}/{sub}", output_dir / f"recall_{name}_{ds}_{sub}.png"
             )
+        print(f"[{name}] Done.", flush=True)
 
     (output_dir / "results_pca.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     write_pca_markdown(output_dir / "results_pca.md", results)
+    print(f"Saved PCA results to {output_dir}", flush=True)
 
 
 if __name__ == "__main__":

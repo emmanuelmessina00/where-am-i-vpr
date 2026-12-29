@@ -21,7 +21,11 @@ def parse_args(argv=None):
     )
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
-    parser.add_argument("--split", type=Path, help="training split.json to reuse with --mode validate-frozen")
+    parser.add_argument(
+        "--split",
+        type=Path,
+        help="training split.json to reuse with --mode validate-frozen or --mode pca",
+    )
     parser.add_argument(
         "--checkpoint",
         type=Path,
@@ -128,6 +132,12 @@ def parse_args(argv=None):
         type=int,
         default=50000,
         help="number of positive and negative pairs sampled for LearnedWhitening",
+    )
+    parser.add_argument(
+        "--pca-max-train-images",
+        type=int,
+        default=None,
+        help="optional cap on GSV-XS training images used to fit PCA/Whitening (sampled by whole places)",
     )
 
     return parser.parse_args(argv)

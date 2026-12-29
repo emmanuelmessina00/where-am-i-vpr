@@ -96,9 +96,7 @@ def load_model_from_checkpoint(checkpoint_path, device):
 
     aggregation = checkpoint.get("aggregation", "gem")
     saved_cfg = checkpoint.get("aggregation_config", {})
-
-    model = ResNetDescriptor(
-        aggregation,
+    kwargs = dict(
         backbone_training=checkpoint["backbone_training"],
         backbone_name="resnet18",
         gem_p=saved_cfg.get("gem_p", 3.0),
@@ -107,7 +105,16 @@ def load_model_from_checkpoint(checkpoint_path, device):
         salad_cluster_dim=saved_cfg.get("salad_cluster_dim", 128),
         salad_token_dim=saved_cfg.get("salad_token_dim", 256),
         salad_dropout=saved_cfg.get("salad_dropout", 0.3),
-    ).to(device)
+    )
+    try:
+        model = ResNetDescriptor(aggregation, **kwargs)
+    except ValueError:
+        if aggregation in {"avg", "gap"}:
+            alt = "gap" if aggregation == "avg" else "avg"
+            model = ResNetDescriptor(alt, **kwargs)
+        else:
+            raise
+    model = model.to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
     return model

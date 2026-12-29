@@ -364,6 +364,24 @@ It then evaluates each `best.pt` and both frozen GAP baselines. The default outp
 `artifacts/aggregation_training`, with benchmark results in `evaluation/`.
 Set `PYTHON` to override `.venv/bin/python`.
 
+To train the best configurations across the sequential, paper-inspired and
+Optuna runs instead, use:
+
+```bash
+bash bash/run_selected_aggregation_training.sh [train-dir] [data-root] [output-dir] [num-workers]
+```
+
+This trains GAP, GeM and NetVLAD with their best Optuna settings and SALAD
+with its best paper-inspired settings from the
+[aggregation tuning report](doc/aggregation_tuning_report.md), for 20 epochs
+each. It then evaluates all four validation-selected `best.pt` checkpoints and
+both frozen GAP baselines on SF-XS, Tokyo-XS and the five SVOX test subsets.
+Results and the evaluation log are written under `evaluation/`; training logs
+are saved per layer. The output directory must be new (default:
+`artifacts/selected_aggregation_training`); interrupted runs are not resumed.
+The 60-place batch can require substantial GPU memory. Set `PYTHON` to choose
+another interpreter.
+
 ### Train SALAD with paper aggregation settings
 
 ```bash

@@ -1,0 +1,388 @@
+>>> Sessione optuna-20261228-121541-128359 avviata.
+=== Optuna random search: gap (full, 20 additional trials) ===
+[I 2026-12-28 12:15:42,638] A new study created in RDB with name: random-search
+Trial 0: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0000/train.log
+[I 2026-12-28 12:24:43,715] Trial 0 finished with value: 49.16 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adamw', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': False}. Best is trial 0 with value: 49.16.
+Trial 1: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0001/train.log
+[I 2026-12-28 12:33:45,893] Trial 1 finished with value: 63.11 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 1.25, 'data-augmentation': False}. Best is trial 1 with value: 63.11.
+Trial 2: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0002/train.log
+[I 2026-12-28 12:42:49,975] Trial 2 finished with value: 69.41 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 1e-06, 'batch-size': 32, 'hard-negatives': 1, 'euclidean-margin': 1.0, 'data-augmentation': False}. Best is trial 2 with value: 69.41.
+Trial 3: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0003/train.log
+[I 2026-12-28 12:52:03,576] Trial 3 finished with value: 65.66 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 1e-06, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.75, 'data-augmentation': False}. Best is trial 2 with value: 69.41.
+Trial 4: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0004/train.log
+[I 2026-12-28 13:05:46,080] Trial 4 finished with value: 69.27 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 0.5, 'data-augmentation': False}. Best is trial 2 with value: 69.41.
+Trial 5: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0005/train.log
+[I 2026-12-28 13:19:43,653] Trial 5 finished with value: 56.26 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': True}. Best is trial 2 with value: 69.41.
+Trial 6: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0006/train.log
+[I 2026-12-28 13:33:32,470] Trial 6 finished with value: 68.51 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': False}. Best is trial 2 with value: 69.41.
+Trial 7: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0007/train.log
+[I 2026-12-28 13:47:30,865] Trial 7 finished with value: 68.87 and parameters: {'learning-rate': 3e-05, 'optimizer': 'adam', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 1.25, 'data-augmentation': True}. Best is trial 2 with value: 69.41.
+Trial 8: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0008/train.log
+[I 2026-12-28 14:01:42,103] Trial 8 finished with value: 68.2 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 1.0, 'data-augmentation': True}. Best is trial 2 with value: 69.41.
+Trial 9: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0009/train.log
+[I 2026-12-28 14:10:44,359] Trial 9 finished with value: 61.59 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 0.75, 'data-augmentation': False}. Best is trial 2 with value: 69.41.
+Trial 10: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0010/train.log
+[I 2026-12-28 14:19:42,031] Trial 10 finished with value: 65.36 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False}. Best is trial 2 with value: 69.41.
+Trial 11: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0011/train.log
+[I 2026-12-28 14:33:24,727] Trial 11 finished with value: 72.82 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False}. Best is trial 11 with value: 72.82.
+Trial 12: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0012/train.log
+[I 2026-12-28 14:47:21,757] Trial 12 finished with value: 73.11 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': True}. Best is trial 12 with value: 73.11.
+Trial 13: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0013/train.log
+[I 2026-12-28 15:01:10,389] Trial 13 finished with value: 65.78 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False}. Best is trial 12 with value: 73.11.
+Trial 14: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0014/train.log
+[I 2026-12-28 15:10:16,515] Trial 14 finished with value: 63.21 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': True}. Best is trial 12 with value: 73.11.
+Trial 15: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0015/train.log
+[I 2026-12-28 15:24:03,031] Trial 15 finished with value: 68.87 and parameters: {'learning-rate': 0.001, 'optimizer': 'adamw', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 1.0, 'data-augmentation': True}. Best is trial 12 with value: 73.11.
+Trial 16: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0016/train.log
+[I 2026-12-28 15:38:05,009] Trial 16 finished with value: 64.93 and parameters: {'learning-rate': 0.001, 'optimizer': 'adamw', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 0.5, 'data-augmentation': True}. Best is trial 12 with value: 73.11.
+Trial 17: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0017/train.log
+[I 2026-12-28 15:51:51,909] Trial 17 finished with value: 64.53 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': False}. Best is trial 12 with value: 73.11.
+Trial 18: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0018/train.log
+[I 2026-12-28 16:05:47,244] Trial 18 finished with value: 64.56 and parameters: {'learning-rate': 0.0003, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': False}. Best is trial 12 with value: 73.11.
+Trial 19: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/trial-0019/train.log
+[I 2026-12-28 16:15:01,028] Trial 19 finished with value: 43.29 and parameters: {'learning-rate': 0.001, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': True}. Best is trial 12 with value: 73.11.
+Best trial: 12; validation R@1: 73.11%
+Saved best configuration to /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gap/best.json
+=== Optuna random search: gem (full, 20 additional trials) ===
+[I 2026-12-28 16:15:02,081] A new study created in RDB with name: random-search
+Trial 0: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0000/train.log
+[I 2026-12-28 16:24:07,302] Trial 0 finished with value: 49.17 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adamw', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': False, 'gem-p': 1.0}. Best is trial 0 with value: 49.17.
+Trial 1: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0001/train.log
+[I 2026-12-28 16:33:14,298] Trial 1 finished with value: 64.1 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 1.25, 'data-augmentation': False, 'gem-p': 4.0}. Best is trial 1 with value: 64.1.
+Trial 2: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0002/train.log
+[I 2026-12-28 16:42:23,048] Trial 2 finished with value: 71.81 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 1e-06, 'batch-size': 32, 'hard-negatives': 1, 'euclidean-margin': 1.0, 'data-augmentation': False, 'gem-p': 2.0}. Best is trial 2 with value: 71.81.
+Trial 3: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0003/train.log
+[I 2026-12-28 16:51:26,738] Trial 3 finished with value: 68.21 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 1e-06, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.75, 'data-augmentation': False, 'gem-p': 2.0}. Best is trial 2 with value: 71.81.
+Trial 4: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0004/train.log
+[I 2026-12-28 17:05:22,499] Trial 4 finished with value: 69.67 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 0.5, 'data-augmentation': False, 'gem-p': 1.0}. Best is trial 2 with value: 71.81.
+Trial 5: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0005/train.log
+[I 2026-12-28 17:19:39,856] Trial 5 finished with value: 61.65 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': True, 'gem-p': 4.0}. Best is trial 2 with value: 71.81.
+Trial 6: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0006/train.log
+[I 2026-12-28 17:33:37,044] Trial 6 finished with value: 68.63 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': False, 'gem-p': 1.0}. Best is trial 2 with value: 71.81.
+Trial 7: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0007/train.log
+[I 2026-12-28 17:47:48,775] Trial 7 finished with value: 71.11 and parameters: {'learning-rate': 3e-05, 'optimizer': 'adam', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 1.25, 'data-augmentation': True, 'gem-p': 2.0}. Best is trial 2 with value: 71.81.
+Trial 8: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0008/train.log
+[I 2026-12-28 18:02:01,131] Trial 8 finished with value: 71.2 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 1.0, 'data-augmentation': True, 'gem-p': 3.0}. Best is trial 2 with value: 71.81.
+Trial 9: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0009/train.log
+[I 2026-12-28 18:11:23,010] Trial 9 finished with value: 66.18 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 0.75, 'data-augmentation': False, 'gem-p': 4.0}. Best is trial 2 with value: 71.81.
+Trial 10: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0010/train.log
+[I 2026-12-28 18:20:31,279] Trial 10 finished with value: 68.92 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False, 'gem-p': 4.0}. Best is trial 2 with value: 71.81.
+Trial 11: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0011/train.log
+[I 2026-12-28 18:34:46,151] Trial 11 finished with value: 75.46 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False, 'gem-p': 4.0}. Best is trial 11 with value: 75.46.
+Trial 12: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0012/train.log
+[I 2026-12-28 18:48:59,513] Trial 12 finished with value: 76.45 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': True, 'gem-p': 3.0}. Best is trial 12 with value: 76.45.
+Trial 13: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0013/train.log
+[I 2026-12-28 19:03:10,526] Trial 13 finished with value: 68.96 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False, 'gem-p': 2.0}. Best is trial 12 with value: 76.45.
+Trial 14: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0014/train.log
+[I 2026-12-28 19:12:32,220] Trial 14 finished with value: 66.75 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': True, 'gem-p': 2.0}. Best is trial 12 with value: 76.45.
+Trial 15: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0015/train.log
+[I 2026-12-28 19:26:36,758] Trial 15 finished with value: 71.08 and parameters: {'learning-rate': 0.001, 'optimizer': 'adamw', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 1.0, 'data-augmentation': True, 'gem-p': 4.0}. Best is trial 12 with value: 76.45.
+Trial 16: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0016/train.log
+[I 2026-12-28 19:40:48,699] Trial 16 finished with value: 68.58 and parameters: {'learning-rate': 0.001, 'optimizer': 'adamw', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 0.5, 'data-augmentation': True, 'gem-p': 2.0}. Best is trial 12 with value: 76.45.
+Trial 17: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0017/train.log
+[I 2026-12-28 19:54:56,417] Trial 17 finished with value: 64.98 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': False, 'gem-p': 1.0}. Best is trial 12 with value: 76.45.
+Trial 18: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0018/train.log
+[I 2026-12-28 20:09:11,319] Trial 18 finished with value: 67.59 and parameters: {'learning-rate': 0.0003, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': False, 'gem-p': 1.0}. Best is trial 12 with value: 76.45.
+Trial 19: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/trial-0019/train.log
+[I 2026-12-28 20:18:31,365] Trial 19 finished with value: 49.87 and parameters: {'learning-rate': 0.001, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': True, 'gem-p': 1.0}. Best is trial 12 with value: 76.45.
+Best trial: 12; validation R@1: 76.45%
+Saved best configuration to /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/gem/best.json
+=== Optuna random search: netvlad (full, 20 additional trials) ===
+[I 2026-12-28 20:18:32,410] A new study created in RDB with name: random-search
+Trial 0: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0000/train.log
+[I 2026-12-28 20:31:37,165] Trial 0 finished with value: 53.66 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adamw', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': False, 'netvlad-clusters': 32, 'netvlad-init-images': 128}. Best is trial 0 with value: 53.66.
+Trial 1: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0001/train.log
+[I 2026-12-28 20:44:33,040] Trial 1 finished with value: 64.51 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 1.25, 'data-augmentation': False, 'netvlad-clusters': 32, 'netvlad-init-images': 256}. Best is trial 1 with value: 64.51.
+Trial 2: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0002/train.log
+[I 2026-12-28 21:08:12,359] Trial 2 finished with value: 69.76 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 1e-06, 'batch-size': 32, 'hard-negatives': 1, 'euclidean-margin': 1.0, 'data-augmentation': False, 'netvlad-clusters': 128, 'netvlad-init-images': 128}. Best is trial 2 with value: 69.76.
+Trial 3: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0003/train.log
+[I 2026-12-28 21:32:10,118] Trial 3 finished with value: 63.77 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 1e-06, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.75, 'data-augmentation': False, 'netvlad-clusters': 128, 'netvlad-init-images': 128}. Best is trial 2 with value: 69.76.
+Trial 4: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0004/train.log
+[I 2026-12-28 21:52:46,345] Trial 4 finished with value: 66.72 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 0.5, 'data-augmentation': False, 'netvlad-clusters': 32, 'netvlad-init-images': 64}. Best is trial 2 with value: 69.76.
+Trial 5: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0005/train.log
+[I 2026-12-28 22:20:44,609] Trial 5 finished with value: 60.31 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': True, 'netvlad-clusters': 64, 'netvlad-init-images': 256}. Best is trial 2 with value: 69.76.
+Trial 6: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0006/train.log
+[I 2026-12-28 22:42:06,309] Trial 6 finished with value: 70.31 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': False, 'netvlad-clusters': 32, 'netvlad-init-images': 256}. Best is trial 6 with value: 70.31.
+Trial 7: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0007/train.log
+[W 2026-12-28 22:42:45,392] Trial 7 failed with parameters: {'learning-rate': 3e-05, 'optimizer': 'adam', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 1.25, 'data-augmentation': True, 'netvlad-clusters': 128, 'netvlad-init-images': 128} because of the following error: CalledProcessError(1, ['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0007', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'netvlad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '3e-05', '--optimizer', 'adam', '--weight-decay', '9.5e-09', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '1.25', '--data-augmentation', '--netvlad-clusters', '128', '--netvlad-init-images', '128']).
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0007', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'netvlad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '3e-05', '--optimizer', 'adam', '--weight-decay', '9.5e-09', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '1.25', '--data-augmentation', '--netvlad-clusters', '128', '--netvlad-init-images', '128']' returned non-zero exit status 1.
+[W 2026-12-28 22:42:45,395] Trial 7 failed with value None.
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 200, in <module>
+    main()
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 190, in main
+    study.optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/study.py", line 516, in optimize
+    _optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 68, in _optimize
+    _optimize_sequential(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 165, in _optimize_sequential
+    frozen_trial_id = _run_trial(study, func, catch)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 263, in _run_trial
+    raise func_err
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0007', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'netvlad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '3e-05', '--optimizer', 'adam', '--weight-decay', '9.5e-09', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '1.25', '--data-augmentation', '--netvlad-clusters', '128', '--netvlad-init-images', '128']' returned non-zero exit status 1.
+Optuna failed for netvlad (exit 1); retry 1/3.
+[I 2026-12-28 22:42:46,135] Using an existing study with name 'random-search' instead of creating a new one.
+Trial 8: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0008/train.log
+[I 2026-12-28 23:10:26,711] Trial 8 finished with value: 67.66 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 1.0, 'data-augmentation': True, 'netvlad-clusters': 64, 'netvlad-init-images': 64}. Best is trial 6 with value: 70.31.
+Trial 9: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0009/train.log
+[I 2026-12-28 23:34:23,726] Trial 9 finished with value: 60.2 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 0.75, 'data-augmentation': False, 'netvlad-clusters': 128, 'netvlad-init-images': 256}. Best is trial 6 with value: 70.31.
+Trial 10: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0010/train.log
+[I 2026-12-28 23:50:31,924] Trial 10 finished with value: 63.3 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False, 'netvlad-clusters': 64, 'netvlad-init-images': 256}. Best is trial 6 with value: 70.31.
+Trial 11: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0011/train.log
+[W 2026-12-28 23:51:03,638] Trial 11 failed with parameters: {'learning-rate': 0.0001, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False, 'netvlad-clusters': 128, 'netvlad-init-images': 128} because of the following error: CalledProcessError(1, ['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0011', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'netvlad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '0.0001', '--optimizer', 'adam', '--weight-decay', '0.0', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '0.5', '--no-data-augmentation', '--netvlad-clusters', '128', '--netvlad-init-images', '128']).
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0011', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'netvlad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '0.0001', '--optimizer', 'adam', '--weight-decay', '0.0', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '0.5', '--no-data-augmentation', '--netvlad-clusters', '128', '--netvlad-init-images', '128']' returned non-zero exit status 1.
+[W 2026-12-28 23:51:03,642] Trial 11 failed with value None.
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 200, in <module>
+    main()
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 190, in main
+    study.optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/study.py", line 516, in optimize
+    _optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 68, in _optimize
+    _optimize_sequential(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 165, in _optimize_sequential
+    frozen_trial_id = _run_trial(study, func, catch)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 263, in _run_trial
+    raise func_err
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0011', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'netvlad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '0.0001', '--optimizer', 'adam', '--weight-decay', '0.0', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '0.5', '--no-data-augmentation', '--netvlad-clusters', '128', '--netvlad-init-images', '128']' returned non-zero exit status 1.
+Optuna failed for netvlad (exit 1); retry 2/3.
+[I 2026-12-28 23:51:05,267] Using an existing study with name 'random-search' instead of creating a new one.
+Trial 12: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0012/train.log
+[I 2026-12-29 00:18:24,436] Trial 12 finished with value: 73.65 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': True, 'netvlad-clusters': 64, 'netvlad-init-images': 128}. Best is trial 12 with value: 73.65.
+Trial 13: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0013/train.log
+[W 2026-12-29 00:19:01,064] Trial 13 failed with parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False, 'netvlad-clusters': 128, 'netvlad-init-images': 128} because of the following error: CalledProcessError(1, ['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0013', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'netvlad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '1e-05', '--optimizer', 'adam', '--weight-decay', '0.0001', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '0.5', '--no-data-augmentation', '--netvlad-clusters', '128', '--netvlad-init-images', '128']).
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0013', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'netvlad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '1e-05', '--optimizer', 'adam', '--weight-decay', '0.0001', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '0.5', '--no-data-augmentation', '--netvlad-clusters', '128', '--netvlad-init-images', '128']' returned non-zero exit status 1.
+[W 2026-12-29 00:19:01,066] Trial 13 failed with value None.
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 200, in <module>
+    main()
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 190, in main
+    study.optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/study.py", line 516, in optimize
+    _optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 68, in _optimize
+    _optimize_sequential(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 165, in _optimize_sequential
+    frozen_trial_id = _run_trial(study, func, catch)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 263, in _run_trial
+    raise func_err
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0013', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'netvlad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '1e-05', '--optimizer', 'adam', '--weight-decay', '0.0001', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '0.5', '--no-data-augmentation', '--netvlad-clusters', '128', '--netvlad-init-images', '128']' returned non-zero exit status 1.
+Optuna failed for netvlad (exit 1); retry 3/3.
+[I 2026-12-29 00:19:01,841] Using an existing study with name 'random-search' instead of creating a new one.
+Trial 14: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0014/train.log
+[I 2026-12-29 00:42:55,722] Trial 14 finished with value: 63.16 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': True, 'netvlad-clusters': 128, 'netvlad-init-images': 128}. Best is trial 12 with value: 73.65.
+Trial 15: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0015/train.log
+[I 2026-12-29 01:10:25,315] Trial 15 finished with value: 69.71 and parameters: {'learning-rate': 0.001, 'optimizer': 'adamw', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 1.0, 'data-augmentation': True, 'netvlad-clusters': 64, 'netvlad-init-images': 256}. Best is trial 12 with value: 73.65.
+Trial 16: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0016/train.log
+[I 2026-12-29 01:52:58,963] Trial 16 finished with value: 67.05 and parameters: {'learning-rate': 0.001, 'optimizer': 'adamw', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 0.5, 'data-augmentation': True, 'netvlad-clusters': 128, 'netvlad-init-images': 128}. Best is trial 12 with value: 73.65.
+Trial 17: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0017/train.log
+[I 2026-12-29 02:13:39,573] Trial 17 finished with value: 63.02 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': False, 'netvlad-clusters': 32, 'netvlad-init-images': 128}. Best is trial 12 with value: 73.65.
+Trial 18: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0018/train.log
+[I 2026-12-29 02:34:18,468] Trial 18 finished with value: 68.63 and parameters: {'learning-rate': 0.0003, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': False, 'netvlad-clusters': 32, 'netvlad-init-images': 256}. Best is trial 12 with value: 73.65.
+Trial 19: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0019/train.log
+[I 2026-12-29 02:47:39,362] Trial 19 finished with value: 53.9 and parameters: {'learning-rate': 0.001, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': True, 'netvlad-clusters': 32, 'netvlad-init-images': 256}. Best is trial 12 with value: 73.65.
+Trial 20: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0020/train.log
+[I 2026-12-29 03:03:42,524] Trial 20 finished with value: 55.72 and parameters: {'learning-rate': 3e-05, 'optimizer': 'adam', 'weight-decay': 9.5e-09, 'batch-size': 32, 'hard-negatives': 10, 'euclidean-margin': 1.25, 'data-augmentation': True, 'netvlad-clusters': 64, 'netvlad-init-images': 256}. Best is trial 12 with value: 73.65.
+Trial 21: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0021/train.log
+[I 2026-12-29 03:16:39,749] Trial 21 finished with value: 61.33 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 0.75, 'data-augmentation': False, 'netvlad-clusters': 32, 'netvlad-init-images': 256}. Best is trial 12 with value: 73.65.
+Trial 22: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/trial-0022/train.log
+[I 2026-12-29 03:40:38,901] Trial 22 finished with value: 54.04 and parameters: {'learning-rate': 3e-05, 'optimizer': 'adam', 'weight-decay': 1e-06, 'batch-size': 32, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': False, 'netvlad-clusters': 128, 'netvlad-init-images': 128}. Best is trial 12 with value: 73.65.
+Best trial: 12; validation R@1: 73.65%
+Saved best configuration to /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/netvlad/best.json
+=== Optuna random search: salad (full, 20 additional trials) ===
+[I 2026-12-29 03:40:39,935] A new study created in RDB with name: random-search
+Trial 0: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0000/train.log
+[I 2026-12-29 03:50:11,134] Trial 0 finished with value: 47.11 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adamw', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': False, 'salad-clusters': 32, 'salad-cluster-dim': 32, 'salad-token-dim': 32, 'salad-dropout': 0.0}. Best is trial 0 with value: 47.11.
+Trial 1: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0001/train.log
+[I 2026-12-29 04:02:34,548] Trial 1 finished with value: 58.47 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 1.25, 'data-augmentation': False, 'salad-clusters': 128, 'salad-cluster-dim': 256, 'salad-token-dim': 32, 'salad-dropout': 0.3}. Best is trial 1 with value: 58.47.
+Trial 2: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0002/train.log
+[I 2026-12-29 04:12:05,178] Trial 2 finished with value: 68.21 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 1e-06, 'batch-size': 32, 'hard-negatives': 1, 'euclidean-margin': 1.0, 'data-augmentation': False, 'salad-clusters': 15, 'salad-cluster-dim': 128, 'salad-token-dim': 128, 'salad-dropout': 0.0}. Best is trial 2 with value: 68.21.
+Trial 3: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0003/train.log
+[I 2026-12-29 04:21:41,170] Trial 3 finished with value: 61.61 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 1e-06, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.75, 'data-augmentation': False, 'salad-clusters': 15, 'salad-cluster-dim': 128, 'salad-token-dim': 32, 'salad-dropout': 0.3}. Best is trial 2 with value: 68.21.
+Trial 4: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0004/train.log
+[I 2026-12-29 04:36:31,765] Trial 4 finished with value: 65.09 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 0.5, 'data-augmentation': False, 'salad-clusters': 32, 'salad-cluster-dim': 64, 'salad-token-dim': 64, 'salad-dropout': 0.5}. Best is trial 2 with value: 68.21.
+Trial 5: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0005/train.log
+[I 2026-12-29 04:52:34,797] Trial 5 finished with value: 49.14 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': True, 'salad-clusters': 128, 'salad-cluster-dim': 32, 'salad-token-dim': 128, 'salad-dropout': 0.5}. Best is trial 2 with value: 68.21.
+Trial 6: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0006/train.log
+[I 2026-12-29 05:08:55,879] Trial 6 finished with value: 66.13 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': False, 'salad-clusters': 32, 'salad-cluster-dim': 256, 'salad-token-dim': 64, 'salad-dropout': 0.5}. Best is trial 2 with value: 68.21.
+Trial 7: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0007/train.log
+[I 2026-12-29 05:24:16,396] Trial 7 finished with value: 67.19 and parameters: {'learning-rate': 3e-05, 'optimizer': 'adam', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 1.25, 'data-augmentation': True, 'salad-clusters': 15, 'salad-cluster-dim': 256, 'salad-token-dim': 32, 'salad-dropout': 0.3}. Best is trial 2 with value: 68.21.
+Trial 8: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0008/train.log
+[I 2026-12-29 05:39:19,566] Trial 8 finished with value: 65.47 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 1.0, 'data-augmentation': True, 'salad-clusters': 64, 'salad-cluster-dim': 32, 'salad-token-dim': 32, 'salad-dropout': 0.3}. Best is trial 2 with value: 68.21.
+Trial 9: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0009/train.log
+[I 2026-12-29 05:49:30,593] Trial 9 finished with value: 55.27 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 0.75, 'data-augmentation': False, 'salad-clusters': 128, 'salad-cluster-dim': 32, 'salad-token-dim': 128, 'salad-dropout': 0.5}. Best is trial 2 with value: 68.21.
+Trial 10: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0010/train.log
+[I 2026-12-29 06:01:33,973] Trial 10 finished with value: 63.07 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False, 'salad-clusters': 128, 'salad-cluster-dim': 256, 'salad-token-dim': 64, 'salad-dropout': 0.0}. Best is trial 2 with value: 68.21.
+Trial 11: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0011/train.log
+[I 2026-12-29 06:20:39,767] Trial 11 finished with value: 71.03 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False, 'salad-clusters': 128, 'salad-cluster-dim': 128, 'salad-token-dim': 64, 'salad-dropout': 0.0}. Best is trial 11 with value: 71.03.
+Trial 12: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0012/train.log
+[I 2026-12-29 06:39:37,261] Trial 12 finished with value: 71.69 and parameters: {'learning-rate': 6e-05, 'optimizer': 'adam', 'weight-decay': 0.0, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': True, 'salad-clusters': 64, 'salad-cluster-dim': 256, 'salad-token-dim': 32, 'salad-dropout': 0.5}. Best is trial 12 with value: 71.69.
+Trial 13: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0013/train.log
+[I 2026-12-29 06:54:37,674] Trial 13 finished with value: 64.81 and parameters: {'learning-rate': 1e-05, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': False, 'salad-clusters': 15, 'salad-cluster-dim': 128, 'salad-token-dim': 512, 'salad-dropout': 0.5}. Best is trial 12 with value: 71.69.
+Trial 14: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0014/train.log
+[I 2026-12-29 07:04:21,936] Trial 14 finished with value: 59.81 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 3, 'euclidean-margin': 0.5, 'data-augmentation': True, 'salad-clusters': 15, 'salad-cluster-dim': 128, 'salad-token-dim': 32, 'salad-dropout': 0.5}. Best is trial 12 with value: 71.69.
+Trial 15: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0015/train.log
+[W 2026-12-29 07:04:52,508] Trial 15 failed with parameters: {'learning-rate': 0.001, 'optimizer': 'adamw', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 3, 'euclidean-margin': 1.0, 'data-augmentation': True, 'salad-clusters': 128, 'salad-cluster-dim': 256, 'salad-token-dim': 512, 'salad-dropout': 0.5} because of the following error: CalledProcessError(1, ['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0015', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'salad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '0.001', '--optimizer', 'adamw', '--weight-decay', '0.0001', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '1.0', '--data-augmentation', '--salad-clusters', '128', '--salad-cluster-dim', '256', '--salad-token-dim', '512', '--salad-dropout', '0.5']).
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0015', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'salad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '0.001', '--optimizer', 'adamw', '--weight-decay', '0.0001', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '1.0', '--data-augmentation', '--salad-clusters', '128', '--salad-cluster-dim', '256', '--salad-token-dim', '512', '--salad-dropout', '0.5']' returned non-zero exit status 1.
+[W 2026-12-29 07:04:52,511] Trial 15 failed with value None.
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 200, in <module>
+    main()
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 190, in main
+    study.optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/study.py", line 516, in optimize
+    _optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 68, in _optimize
+    _optimize_sequential(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 165, in _optimize_sequential
+    frozen_trial_id = _run_trial(study, func, catch)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 263, in _run_trial
+    raise func_err
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0015', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'salad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '0.001', '--optimizer', 'adamw', '--weight-decay', '0.0001', '--batch-size', '60', '--hard-negatives', '3', '--euclidean-margin', '1.0', '--data-augmentation', '--salad-clusters', '128', '--salad-cluster-dim', '256', '--salad-token-dim', '512', '--salad-dropout', '0.5']' returned non-zero exit status 1.
+Optuna failed for salad (exit 1); retry 1/3.
+[I 2026-12-29 07:04:53,439] Using an existing study with name 'random-search' instead of creating a new one.
+Trial 16: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0016/train.log
+[I 2026-12-29 07:19:27,195] Trial 16 finished with value: 62.67 and parameters: {'learning-rate': 0.001, 'optimizer': 'adamw', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 5, 'euclidean-margin': 0.5, 'data-augmentation': True, 'salad-clusters': 15, 'salad-cluster-dim': 32, 'salad-token-dim': 512, 'salad-dropout': 0.5}. Best is trial 12 with value: 71.69.
+Trial 17: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0017/train.log
+[I 2026-12-29 07:36:19,961] Trial 17 finished with value: 61.4 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 9.5e-09, 'batch-size': 60, 'hard-negatives': 10, 'euclidean-margin': 0.75, 'data-augmentation': False, 'salad-clusters': 32, 'salad-cluster-dim': 256, 'salad-token-dim': 256, 'salad-dropout': 0.3}. Best is trial 12 with value: 71.69.
+Trial 18: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0018/train.log
+[I 2026-12-29 07:51:01,319] Trial 18 finished with value: 59.98 and parameters: {'learning-rate': 0.0003, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 60, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': False, 'salad-clusters': 32, 'salad-cluster-dim': 32, 'salad-token-dim': 256, 'salad-dropout': 0.5}. Best is trial 12 with value: 71.69.
+Trial 19: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0019/train.log
+[W 2026-12-29 07:54:27,971] Trial 19 failed with parameters: {'learning-rate': 0.001, 'optimizer': 'adam', 'weight-decay': 0.0001, 'batch-size': 32, 'hard-negatives': 1, 'euclidean-margin': 0.5, 'data-augmentation': True, 'salad-clusters': 32, 'salad-cluster-dim': 32, 'salad-token-dim': 256, 'salad-dropout': 0.5} because of the following error: CalledProcessError(1, ['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0019', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'salad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '0.001', '--optimizer', 'adam', '--weight-decay', '0.0001', '--batch-size', '32', '--hard-negatives', '1', '--euclidean-margin', '0.5', '--data-augmentation', '--salad-clusters', '32', '--salad-cluster-dim', '32', '--salad-token-dim', '256', '--salad-dropout', '0.5']).
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0019', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'salad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '0.001', '--optimizer', 'adam', '--weight-decay', '0.0001', '--batch-size', '32', '--hard-negatives', '1', '--euclidean-margin', '0.5', '--data-augmentation', '--salad-clusters', '32', '--salad-cluster-dim', '32', '--salad-token-dim', '256', '--salad-dropout', '0.5']' returned non-zero exit status 1.
+[W 2026-12-29 07:54:27,973] Trial 19 failed with value None.
+Traceback (most recent call last):
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 200, in <module>
+    main()
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 190, in main
+    study.optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/study.py", line 516, in optimize
+    _optimize(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 68, in _optimize
+    _optimize_sequential(
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 165, in _optimize_sequential
+    frozen_trial_id = _run_trial(study, func, catch)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 263, in _run_trial
+    raise func_err
+  File "/media/data/where-am-i-vpr/.venv/lib/python3.11/site-packages/optuna/study/_optimize.py", line 206, in _run_trial
+    value_or_values = func(trial)
+                      ^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 191, in <lambda>
+    lambda trial: run_trial(trial, args, study),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/data/where-am-i-vpr/tune_optuna.py", line 75, in run_trial
+    subprocess.run(
+  File "/config/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/media/data/where-am-i-vpr/.venv/bin/python', '-u', '/media/data/where-am-i-vpr/main.py', '--mode', 'train', '--train-dir', '/media/data/where-am-i-vpr/data/gsv_xs/train', '--output-dir', '/media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0019', '--backbone', 'resnet18', '--backbone-training', 'full', '--aggregation', 'salad', '--loss', 'euclidean', '--negative-mining', 'topk', '--negative-exclusion-meters', '25', '--positive-dist-threshold', '25', '--split-exclusion-meters', '25', '--epochs', '6', '--steps-per-epoch', '1000', '--images-per-place', '4', '--min-images-per-place', '4', '--val-fraction', '0.1', '--eval-batch-size', '64', '--num-workers', '8', '--seed', '42', '--learning-rate', '0.001', '--optimizer', 'adam', '--weight-decay', '0.0001', '--batch-size', '32', '--hard-negatives', '1', '--euclidean-margin', '0.5', '--data-augmentation', '--salad-clusters', '32', '--salad-cluster-dim', '32', '--salad-token-dim', '256', '--salad-dropout', '0.5']' returned non-zero exit status 1.
+Optuna failed for salad (exit 1); retry 2/3.
+[I 2026-12-29 07:54:28,784] Using an existing study with name 'random-search' instead of creating a new one.
+Trial 20: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0020/train.log
+[I 2026-12-29 08:05:27,265] Trial 20 finished with value: 48.17 and parameters: {'learning-rate': 3e-05, 'optimizer': 'adam', 'weight-decay': 9.5e-09, 'batch-size': 32, 'hard-negatives': 10, 'euclidean-margin': 1.25, 'data-augmentation': True, 'salad-clusters': 64, 'salad-cluster-dim': 256, 'salad-token-dim': 256, 'salad-dropout': 0.3}. Best is trial 12 with value: 71.69.
+Trial 21: training log /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/trial-0021/train.log
+[I 2026-12-29 08:15:21,176] Trial 21 finished with value: 58.68 and parameters: {'learning-rate': 0.0001, 'optimizer': 'adamw', 'weight-decay': 0.0, 'batch-size': 32, 'hard-negatives': 5, 'euclidean-margin': 0.75, 'data-augmentation': False, 'salad-clusters': 128, 'salad-cluster-dim': 32, 'salad-token-dim': 128, 'salad-dropout': 0.0}. Best is trial 12 with value: 71.69.
+Best trial: 12; validation R@1: 71.69%
+Saved best configuration to /media/data/where-am-i-vpr/artifacts/optuna_aggregation_tuning_discrete/salad/best.json
+>>> Tuning terminato con codice 0.

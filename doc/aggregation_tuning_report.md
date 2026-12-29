@@ -1,11 +1,11 @@
 # Aggregation layer tuning
 
-**Result:** In the original sequential search, GeM achieves the highest
-validation Recall@1 on GSV-XS (70.92%). A subsequent SALAD run using the
-paper's main aggregation and selected training settings reaches **72.99%**.
-This report uses the validation split only: test data
-should not inform the choice of hyperparameters, training budget, or
-checkpoints.
+**Result:** Among the runs reported here, the best validation Recall@1 on
+GSV-XS is **76.45%** for GeM in the Optuna random search. The best SALAD
+result is **72.99%**, from a separate run using the paper's main aggregation
+and selected training settings. This report uses the validation split only:
+test data should not inform the choice of hyperparameters, training budget,
+or checkpoints.
 
 ## Protocol and selected configurations
 
@@ -106,12 +106,39 @@ This is also **not a full reproduction of the paper**: the local model uses
 ResNet18 with pooled global features and a constant learning rate, rather
 than DINOv2, multi-similarity loss and the paper's learning-rate schedule.
 
-The result motivates testing a broader search: the original sequential
-procedure varies one parameter at a time and fixes optimizer, weight decay and
-batch size, so it can miss interactions and configurations outside its search
-space. The new [Optuna random search](../tune_optuna.py) samples these choices
-jointly with the aggregation parameters. It is an experiment, not evidence
-that Optuna or random search will necessarily outperform the earlier method.
+The result motivated a broader search: the original sequential procedure
+varies one parameter at a time and fixes optimizer, weight decay and batch
+size, so it can miss interactions and configurations outside its search space.
+
+## Optuna random search results
+
+The [Optuna search](../tune_optuna.py) jointly samples discrete training and
+aggregation parameters using random sampling. For each layer, 20 trials
+completed with full-backbone fine-tuning, the same GSV-XS split and training
+seed 42, six epochs, and at most 1,000 batches per epoch. Three NetVLAD
+trials failed with GPU out-of-memory errors and two SALAD trials failed
+during negative mining; retries completed the intended budget. The
+[session log](../log/optuna-20261228-121541-128359.log) records the trials.
+
+| Layer | Best earlier run R@1 (%) | Best Optuna R@1 (%) | Overall best configuration |
+| --- | ---: | ---: | --- |
+| GAP | 69.20 | **73.11** | Optuna trial 12, epoch 6 |
+| GeM | 72.90 | **76.45** | Optuna trial 12, epoch 6; initial `gem-p=3` |
+| NetVLAD | 70.07 | **73.65** | Optuna trial 12, epoch 5; 64 clusters, 128 initialization images |
+| SALAD | **72.99** | 71.69 | Paper-inspired run, epoch 6; 64 clusters, 128 cluster dimensions, 256 token dimensions, dropout 0.3 |
+
+The earlier GeM score is from the 20-epoch final-training run; the other
+earlier scores are six-epoch runs. The best GAP, GeM and NetVLAD Optuna
+trials all use Adam, learning rate `6e-5`, weight decay `0`, batches of
+60 places with four images each, augmentation, Euclidean margin `0.5` and
+top-1 negative mining. The best SALAD run instead uses AdamW, learning rate
+`6e-5`, weight decay `9.5e-9`, the same batch size and augmentation, margin
+`1.25` and top-1 mining.
+
+These are validation-selected results, not evidence of a general advantage
+for either search method: budgets and search spaces differ, failed trials are
+excluded, and each configuration was evaluated with one seed. Batch size also
+changes the number of images and mining candidates per step.
 
 From the project root, run all four aggregation searches with:
 

@@ -1,0 +1,157 @@
+=== Training gap (20 epochs) ===
+Device: cuda; input resolution: 224x224
+GSV-XS split: 56757 train places, 5757 validation places; split seed=42
+Moved 494 validation places within 25 m of a training place to training
+Epoch 1/20: loss=0.0569, validation R@1/R@5/R@10/R@20=[64.89, 78.18, 82.89, 86.78]
+Epoch 2/20: loss=0.0519, validation R@1/R@5/R@10/R@20=[68.42, 81.38, 85.53, 89.25]
+Epoch 3/20: loss=0.0501, validation R@1/R@5/R@10/R@20=[69.57, 82.89, 86.8, 90.22]
+Epoch 4/20: loss=0.0489, validation R@1/R@5/R@10/R@20=[71.1, 83.74, 87.67, 91.07]
+Epoch 5/20: loss=0.0479, validation R@1/R@5/R@10/R@20=[72.03, 85.27, 88.83, 91.87]
+Epoch 6/20: loss=0.0472, validation R@1/R@5/R@10/R@20=[73.11, 85.55, 88.8, 91.97]
+Epoch 7/20: loss=0.0466, validation R@1/R@5/R@10/R@20=[73.3, 85.76, 89.27, 92.43]
+Epoch 8/20: loss=0.0461, validation R@1/R@5/R@10/R@20=[74.0, 86.09, 89.73, 92.67]
+Epoch 9/20: loss=0.0456, validation R@1/R@5/R@10/R@20=[74.9, 86.33, 89.65, 92.64]
+Epoch 10/20: loss=0.0452, validation R@1/R@5/R@10/R@20=[74.9, 86.64, 89.96, 92.98]
+Epoch 11/20: loss=0.0449, validation R@1/R@5/R@10/R@20=[74.38, 86.57, 89.87, 92.6]
+Epoch 12/20: loss=0.0446, validation R@1/R@5/R@10/R@20=[75.72, 87.35, 90.31, 93.12]
+Epoch 13/20: loss=0.0442, validation R@1/R@5/R@10/R@20=[75.84, 87.49, 90.62, 93.17]
+Epoch 14/20: loss=0.0440, validation R@1/R@5/R@10/R@20=[75.96, 87.55, 90.65, 93.38]
+Epoch 15/20: loss=0.0437, validation R@1/R@5/R@10/R@20=[76.03, 87.6, 90.65, 93.24]
+Epoch 16/20: loss=0.0434, validation R@1/R@5/R@10/R@20=[76.03, 87.65, 90.55, 93.36]
+Epoch 17/20: loss=0.0432, validation R@1/R@5/R@10/R@20=[75.56, 87.74, 90.65, 93.26]
+Epoch 18/20: loss=0.0431, validation R@1/R@5/R@10/R@20=[76.34, 87.74, 91.02, 93.42]
+Epoch 19/20: loss=0.0428, validation R@1/R@5/R@10/R@20=[76.81, 88.03, 91.09, 93.59]
+Epoch 20/20: loss=0.0427, validation R@1/R@5/R@10/R@20=[76.85, 88.22, 91.28, 93.57]
+=== Training gem (20 epochs) ===
+Device: cuda; input resolution: 224x224
+GSV-XS split: 56757 train places, 5757 validation places; split seed=42
+Moved 494 validation places within 25 m of a training place to training
+Epoch 1/20: loss=0.0559, validation R@1/R@5/R@10/R@20=[68.33, 80.44, 84.45, 88.28]
+Epoch 2/20: loss=0.0513, validation R@1/R@5/R@10/R@20=[71.86, 83.5, 86.9, 90.29]
+Epoch 3/20: loss=0.0495, validation R@1/R@5/R@10/R@20=[73.41, 84.84, 87.98, 91.12]
+Epoch 4/20: loss=0.0484, validation R@1/R@5/R@10/R@20=[74.57, 85.98, 89.14, 91.7]
+Epoch 5/20: loss=0.0474, validation R@1/R@5/R@10/R@20=[75.28, 86.56, 89.56, 92.13]
+Epoch 6/20: loss=0.0468, validation R@1/R@5/R@10/R@20=[76.45, 86.83, 89.98, 92.5]
+Epoch 7/20: loss=0.0462, validation R@1/R@5/R@10/R@20=[76.27, 87.32, 90.1, 92.67]
+Epoch 8/20: loss=0.0457, validation R@1/R@5/R@10/R@20=[76.59, 87.51, 90.36, 93.0]
+Epoch 9/20: loss=0.0452, validation R@1/R@5/R@10/R@20=[76.93, 87.7, 90.69, 93.07]
+Epoch 10/20: loss=0.0448, validation R@1/R@5/R@10/R@20=[77.26, 87.89, 90.83, 93.35]
+Epoch 11/20: loss=0.0445, validation R@1/R@5/R@10/R@20=[76.95, 88.0, 90.98, 93.23]
+Epoch 12/20: loss=0.0442, validation R@1/R@5/R@10/R@20=[77.94, 88.47, 91.31, 93.66]
+Epoch 13/20: loss=0.0438, validation R@1/R@5/R@10/R@20=[78.06, 88.36, 91.31, 93.78]
+Epoch 14/20: loss=0.0436, validation R@1/R@5/R@10/R@20=[78.37, 88.73, 91.64, 94.02]
+Epoch 15/20: loss=0.0434, validation R@1/R@5/R@10/R@20=[78.53, 88.74, 91.51, 93.78]
+Epoch 16/20: loss=0.0431, validation R@1/R@5/R@10/R@20=[78.27, 88.76, 91.7, 93.9]
+Epoch 17/20: loss=0.0429, validation R@1/R@5/R@10/R@20=[78.1, 89.2, 91.63, 94.01]
+Epoch 18/20: loss=0.0427, validation R@1/R@5/R@10/R@20=[78.57, 89.32, 92.03, 94.11]
+Epoch 19/20: loss=0.0425, validation R@1/R@5/R@10/R@20=[78.67, 89.09, 91.94, 93.99]
+Epoch 20/20: loss=0.0424, validation R@1/R@5/R@10/R@20=[79.09, 89.35, 91.92, 93.92]
+=== Training netvlad (20 epochs) ===
+Device: cuda; input resolution: 224x224
+GSV-XS split: 56757 train places, 5757 validation places; split seed=42
+Moved 494 validation places within 25 m of a training place to training
+Initialized 64 NetVLAD clusters from 25088 local training features.
+Epoch 1/20: loss=0.0620, validation R@1/R@5/R@10/R@20=[66.74, 77.92, 82.39, 85.76]
+Epoch 2/20: loss=0.0546, validation R@1/R@5/R@10/R@20=[70.42, 81.27, 84.87, 87.89]
+Epoch 3/20: loss=0.0524, validation R@1/R@5/R@10/R@20=[72.09, 83.08, 86.62, 89.63]
+Epoch 4/20: loss=0.0510, validation R@1/R@5/R@10/R@20=[72.9, 84.11, 87.7, 90.5]
+Epoch 5/20: loss=0.0498, validation R@1/R@5/R@10/R@20=[73.65, 84.71, 87.77, 91.02]
+Epoch 6/20: loss=0.0489, validation R@1/R@5/R@10/R@20=[73.53, 84.82, 88.29, 91.16]
+Epoch 7/20: loss=0.0481, validation R@1/R@5/R@10/R@20=[74.12, 85.27, 88.67, 91.38]
+Epoch 8/20: loss=0.0475, validation R@1/R@5/R@10/R@20=[74.52, 85.77, 89.14, 91.85]
+Epoch 9/20: loss=0.0470, validation R@1/R@5/R@10/R@20=[74.4, 86.05, 89.28, 91.58]
+Epoch 10/20: loss=0.0464, validation R@1/R@5/R@10/R@20=[74.85, 86.16, 89.42, 92.18]
+Epoch 11/20: loss=0.0460, validation R@1/R@5/R@10/R@20=[75.18, 86.76, 89.86, 92.43]
+Epoch 12/20: loss=0.0456, validation R@1/R@5/R@10/R@20=[75.2, 86.69, 89.86, 92.51]
+Epoch 13/20: loss=0.0452, validation R@1/R@5/R@10/R@20=[75.13, 86.97, 90.03, 92.53]
+Epoch 14/20: loss=0.0449, validation R@1/R@5/R@10/R@20=[75.98, 87.18, 90.27, 92.65]
+Epoch 15/20: loss=0.0445, validation R@1/R@5/R@10/R@20=[75.53, 87.2, 90.36, 92.76]
+Epoch 16/20: loss=0.0443, validation R@1/R@5/R@10/R@20=[75.68, 87.6, 90.86, 93.05]
+Epoch 17/20: loss=0.0441, validation R@1/R@5/R@10/R@20=[75.84, 87.62, 90.52, 93.26]
+Epoch 18/20: loss=0.0438, validation R@1/R@5/R@10/R@20=[75.72, 87.63, 90.88, 93.17]
+Epoch 19/20: loss=0.0435, validation R@1/R@5/R@10/R@20=[76.41, 87.79, 91.04, 93.33]
+Epoch 20/20: loss=0.0434, validation R@1/R@5/R@10/R@20=[75.79, 87.91, 90.76, 93.07]
+=== Training salad (20 epochs) ===
+Device: cuda; input resolution: 224x224
+GSV-XS split: 56757 train places, 5757 validation places; split seed=42
+Moved 494 validation places within 25 m of a training place to training
+Epoch 1/20: loss=0.3595, validation R@1/R@5/R@10/R@20=[66.94, 79.69, 84.05, 87.91]
+Epoch 2/20: loss=0.3229, validation R@1/R@5/R@10/R@20=[69.17, 81.94, 86.05, 89.7]
+Epoch 3/20: loss=0.3100, validation R@1/R@5/R@10/R@20=[70.45, 83.39, 87.44, 90.78]
+Epoch 4/20: loss=0.3017, validation R@1/R@5/R@10/R@20=[70.85, 83.59, 87.48, 90.92]
+Epoch 5/20: loss=0.2958, validation R@1/R@5/R@10/R@20=[72.14, 84.97, 88.81, 91.58]
+Epoch 6/20: loss=0.2906, validation R@1/R@5/R@10/R@20=[72.62, 85.48, 88.85, 91.96]
+Epoch 7/20: loss=0.2865, validation R@1/R@5/R@10/R@20=[73.51, 85.81, 89.21, 92.24]
+Epoch 8/20: loss=0.2832, validation R@1/R@5/R@10/R@20=[73.16, 85.69, 89.3, 92.25]
+Epoch 9/20: loss=0.2799, validation R@1/R@5/R@10/R@20=[73.86, 86.42, 89.99, 92.62]
+Epoch 10/20: loss=0.2776, validation R@1/R@5/R@10/R@20=[74.26, 87.06, 90.39, 92.91]
+Epoch 11/20: loss=0.2752, validation R@1/R@5/R@10/R@20=[75.02, 87.53, 90.6, 93.1]
+Epoch 12/20: loss=0.2724, validation R@1/R@5/R@10/R@20=[73.98, 87.06, 90.5, 93.36]
+Epoch 13/20: loss=0.2705, validation R@1/R@5/R@10/R@20=[74.83, 87.27, 90.57, 93.23]
+Epoch 14/20: loss=0.2686, validation R@1/R@5/R@10/R@20=[74.67, 87.13, 90.27, 93.42]
+Epoch 15/20: loss=0.2674, validation R@1/R@5/R@10/R@20=[74.54, 87.51, 90.76, 93.23]
+Epoch 16/20: loss=0.2652, validation R@1/R@5/R@10/R@20=[75.26, 88.05, 91.11, 93.45]
+Epoch 17/20: loss=0.2634, validation R@1/R@5/R@10/R@20=[75.47, 87.65, 90.97, 93.26]
+Epoch 18/20: loss=0.2623, validation R@1/R@5/R@10/R@20=[76.13, 87.96, 91.07, 93.54]
+Epoch 19/20: loss=0.2612, validation R@1/R@5/R@10/R@20=[75.61, 87.96, 91.04, 93.87]
+Epoch 20/20: loss=0.2600, validation R@1/R@5/R@10/R@20=[75.51, 87.79, 91.0, 93.45]
+=== Evaluating validation-selected checkpoints ===
+Device: cuda; input resolution: 224x224
+
+Evaluating ImageNet ResNet18 + GAP (conv4)
+SF-XS / test: {'R@1': 9.9, 'R@5': 20.3, 'R@10': 24.9, 'R@20': 30.8, 'queries': 1000, 'queries_without_positives': 34, 'positive_distance_threshold_m': 25.0}
+Tokyo-XS / test: {'R@1': 25.71, 'R@5': 43.17, 'R@10': 54.29, 'R@20': 63.81, 'queries': 315, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / snow: {'R@1': 2.87, 'R@5': 6.67, 'R@10': 11.38, 'R@20': 16.55, 'queries': 870, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / rain: {'R@1': 1.92, 'R@5': 7.15, 'R@10': 13.98, 'R@20': 20.7, 'queries': 937, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / sun: {'R@1': 1.41, 'R@5': 4.92, 'R@10': 8.43, 'R@20': 13.11, 'queries': 854, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / night: {'R@1': 0.12, 'R@5': 0.12, 'R@10': 0.97, 'R@20': 3.52, 'queries': 823, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / overcast: {'R@1': 4.24, 'R@5': 9.29, 'R@10': 14.56, 'R@20': 22.94, 'queries': 872, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+
+Evaluating ImageNet ResNet18 + GAP (conv5)
+SF-XS / test: {'R@1': 9.9, 'R@5': 19.3, 'R@10': 24.6, 'R@20': 30.4, 'queries': 1000, 'queries_without_positives': 34, 'positive_distance_threshold_m': 25.0}
+Tokyo-XS / test: {'R@1': 16.83, 'R@5': 40.95, 'R@10': 52.06, 'R@20': 61.59, 'queries': 315, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / snow: {'R@1': 3.91, 'R@5': 10.8, 'R@10': 17.13, 'R@20': 25.98, 'queries': 870, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / rain: {'R@1': 3.63, 'R@5': 9.71, 'R@10': 15.58, 'R@20': 24.12, 'queries': 937, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / sun: {'R@1': 2.34, 'R@5': 9.37, 'R@10': 14.4, 'R@20': 20.96, 'queries': 854, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / night: {'R@1': 0.73, 'R@5': 2.67, 'R@10': 4.25, 'R@20': 6.8, 'queries': 823, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / overcast: {'R@1': 7.0, 'R@5': 18.46, 'R@10': 24.31, 'R@20': 33.72, 'queries': 872, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+
+Evaluating GSV-XS ResNet18 + GAP (full backbone, gap/best.pt)
+SF-XS / test: {'R@1': 27.6, 'R@5': 42.1, 'R@10': 48.3, 'R@20': 56.5, 'queries': 1000, 'queries_without_positives': 34, 'positive_distance_threshold_m': 25.0}
+Tokyo-XS / test: {'R@1': 41.27, 'R@5': 56.51, 'R@10': 66.03, 'R@20': 75.87, 'queries': 315, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / snow: {'R@1': 71.72, 'R@5': 87.36, 'R@10': 92.41, 'R@20': 94.83, 'queries': 870, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / rain: {'R@1': 56.78, 'R@5': 74.49, 'R@10': 80.26, 'R@20': 85.06, 'queries': 937, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / sun: {'R@1': 37.47, 'R@5': 56.91, 'R@10': 64.52, 'R@20': 72.48, 'queries': 854, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / night: {'R@1': 1.34, 'R@5': 4.01, 'R@10': 5.95, 'R@20': 10.94, 'queries': 823, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / overcast: {'R@1': 75.8, 'R@5': 89.79, 'R@10': 94.04, 'R@20': 95.87, 'queries': 872, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+
+Evaluating GSV-XS ResNet18 + GEM (full backbone, gem/best.pt)
+SF-XS / test: {'R@1': 31.1, 'R@5': 44.2, 'R@10': 51.0, 'R@20': 57.8, 'queries': 1000, 'queries_without_positives': 34, 'positive_distance_threshold_m': 25.0}
+Tokyo-XS / test: {'R@1': 42.22, 'R@5': 59.05, 'R@10': 69.84, 'R@20': 77.78, 'queries': 315, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / snow: {'R@1': 73.45, 'R@5': 87.24, 'R@10': 92.53, 'R@20': 95.75, 'queries': 870, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / rain: {'R@1': 62.54, 'R@5': 77.16, 'R@10': 84.1, 'R@20': 87.83, 'queries': 937, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / sun: {'R@1': 41.92, 'R@5': 59.02, 'R@10': 66.39, 'R@20': 72.01, 'queries': 854, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / night: {'R@1': 2.31, 'R@5': 7.65, 'R@10': 12.27, 'R@20': 18.47, 'queries': 823, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / overcast: {'R@1': 81.08, 'R@5': 90.37, 'R@10': 94.27, 'R@20': 96.56, 'queries': 872, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+
+Evaluating GSV-XS ResNet18 + NETVLAD (full backbone, netvlad/best.pt)
+SF-XS / test: {'R@1': 26.3, 'R@5': 40.4, 'R@10': 46.7, 'R@20': 53.0, 'queries': 1000, 'queries_without_positives': 34, 'positive_distance_threshold_m': 25.0}
+Tokyo-XS / test: {'R@1': 39.68, 'R@5': 59.37, 'R@10': 70.79, 'R@20': 81.27, 'queries': 315, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / snow: {'R@1': 69.08, 'R@5': 85.98, 'R@10': 90.57, 'R@20': 93.22, 'queries': 870, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / rain: {'R@1': 51.87, 'R@5': 71.29, 'R@10': 76.73, 'R@20': 81.75, 'queries': 937, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / sun: {'R@1': 33.02, 'R@5': 49.41, 'R@10': 59.13, 'R@20': 67.21, 'queries': 854, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / night: {'R@1': 6.56, 'R@5': 18.47, 'R@10': 25.64, 'R@20': 34.14, 'queries': 823, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / overcast: {'R@1': 76.49, 'R@5': 88.88, 'R@10': 92.32, 'R@20': 94.95, 'queries': 872, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+
+Evaluating GSV-XS ResNet18 + SALAD (full backbone, salad/best.pt)
+SF-XS / test: {'R@1': 25.6, 'R@5': 40.3, 'R@10': 46.7, 'R@20': 54.6, 'queries': 1000, 'queries_without_positives': 34, 'positive_distance_threshold_m': 25.0}
+Tokyo-XS / test: {'R@1': 34.6, 'R@5': 57.14, 'R@10': 66.98, 'R@20': 76.51, 'queries': 315, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / snow: {'R@1': 62.18, 'R@5': 82.41, 'R@10': 88.28, 'R@20': 92.76, 'queries': 870, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / rain: {'R@1': 52.93, 'R@5': 72.04, 'R@10': 78.34, 'R@20': 83.46, 'queries': 937, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / sun: {'R@1': 27.4, 'R@5': 46.72, 'R@10': 54.22, 'R@20': 62.06, 'queries': 854, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / night: {'R@1': 1.22, 'R@5': 4.62, 'R@10': 7.78, 'R@20': 11.54, 'queries': 823, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+SVOX / overcast: {'R@1': 72.48, 'R@5': 86.58, 'R@10': 91.06, 'R@20': 94.04, 'queries': 872, 'queries_without_positives': 0, 'positive_distance_threshold_m': 25.0}
+Saved metrics to /media/data/where-am-i-vpr/artifacts/selected_aggregation_training/evaluation/results.json
+Saved report table to /media/data/where-am-i-vpr/artifacts/selected_aggregation_training/evaluation/results.md
+
+Training and evaluation exited with status 0

@@ -195,8 +195,8 @@ selected pairs; loss terms are averaged over training steps and include the
 Euclidean loss's 0.5 factor. Valid GSV-XS coordinates are required in all modes. These statistics only
 cover epochs run with the flag enabled.
 
-Checkpoints contain model, optimizer, scaler, RNG, epoch, split, aggregation
-configuration and loss metadata.
+Training and descriptor extraction use FP32. Checkpoints contain model,
+optimizer, RNG, epoch, split, aggregation configuration and loss metadata.
 
 ### Resume
 

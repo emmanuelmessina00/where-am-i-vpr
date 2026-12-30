@@ -425,14 +425,13 @@ def build_history_payload(model, current_loss, current_mining, history, best_epo
         "best_validation_R@1": best_recall,
     }
 
-def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
+def save_checkpoint(path, model, optimizer, epoch, best_recall, args):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     checkpoint = {
         "model_state_dict": model.state_dict(),
         "optimizer_state_dict": optimizer.state_dict(),
         "optimizer": optimizer.__class__.__name__.lower(),
-        "scaler_state_dict": scaler.state_dict(),
         "epoch": epoch,
         "best_validation_recall_at_1": best_recall,
         "backbone": args.backbone,
@@ -472,7 +471,7 @@ def restore_rng_state(checkpoint):
 RECALL_VALUES = (1, 5, 10, 20)
 
 def extract_descriptors(model, paths, device, batch_size, num_workers):
-    """Extract L2-normalized descriptors in inference mode (FP16 on CUDA)"""
+    """Extract L2-normalized descriptors in FP32 inference mode."""
     loader = DataLoader(
         PathDataset(paths, make_transform()),
         batch_size=batch_size,
@@ -486,12 +485,7 @@ def extract_descriptors(model, paths, device, batch_size, num_workers):
     with torch.inference_mode():
         for images, indices in loader:
             images = images.to(device, non_blocking=True)
-            with torch.autocast(
-                device_type=device.type,
-                dtype=torch.float16,
-                enabled=device.type == "cuda",
-            ):
-                batch_descriptors = model(images)
+            batch_descriptors = model(images)
             batch_descriptors = F.normalize(batch_descriptors.float(), dim=1)
             descriptors[indices.numpy()] = batch_descriptors.cpu().numpy()
     return descriptors

@@ -12,7 +12,7 @@ from utils import contrastive_loss, loss_margin, loss_metadata, mining_metadata,
     write_json, build_epoch_entry, build_history_payload, initialize_netvlad, split_places, split_hash, restore_rng_state
 
 
-def _train_one_epoch(model, training_loader, optimizer, scaler, margin, device, args):
+def _train_one_epoch(model, training_loader, optimizer, margin, device, args):
     """Run one epoch with BatchNorm kept in eval mode for small place batches."""
     model.train()
     for module in model.modules():
@@ -34,12 +34,7 @@ def _train_one_epoch(model, training_loader, optimizer, scaler, margin, device, 
         images = images.flatten(0, 1).to(device, non_blocking=True)
 
         optimizer.zero_grad(set_to_none=True)
-        with torch.autocast(
-            device_type=device.type,
-            dtype=torch.float16,
-            enabled=device.type == "cuda",
-        ):
-            descriptors = model(images)
+        descriptors = model(images)
 
         loss, pair_stats = contrastive_loss(
             descriptors,
@@ -61,9 +56,8 @@ def _train_one_epoch(model, training_loader, optimizer, scaler, margin, device, 
                 if name not in pair_totals:
                     mining_totals[name] = value.clone() if name not in mining_totals else mining_totals[name] + value
 
-        scaler.scale(loss).backward()
-        scaler.step(optimizer)
-        scaler.update()
+        loss.backward()
+        optimizer.step()
 
         loss_total += loss.item()
         steps += 1
@@ -134,7 +128,6 @@ def train(args, device):
     )
 
     model = ResNetDescriptor(pretrained=args.resume is None, **model_kwargs(args)).to(device)
-    scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     start_epoch, best_recall = 1, -1.0
 
     if checkpoint is not None:
@@ -152,8 +145,6 @@ def train(args, device):
                 "Resume checkpoint was created with a different GSV-XS place split."
             )
         model.load_state_dict(checkpoint["model_state_dict"])
-        if "scaler_state_dict" in checkpoint:
-            scaler.load_state_dict(checkpoint["scaler_state_dict"])
         start_epoch = checkpoint["epoch"] + 1
         best_recall = checkpoint["best_validation_recall_at_1"]
         restore_rng_state(checkpoint)
@@ -193,7 +184,7 @@ def train(args, device):
 
     for epoch in range(start_epoch, args.epochs + 1):
         mean_loss, steps, pair_totals, mining_totals = _train_one_epoch(
-            model, training_loader, optimizer, scaler, margin, device, args
+            model, training_loader, optimizer, margin, device, args
         )
         val_recalls = validation_recall(model, places, validation_ids, device, args)
         improved = val_recalls[0] >= best_recall
@@ -208,9 +199,9 @@ def train(args, device):
             f"validation R@1/R@5/R@10/R@20={val_recalls}"
         )
 
-        save_checkpoint(args.output_dir / "last.pt", model, optimizer, scaler, epoch, best_recall, args)
+        save_checkpoint(args.output_dir / "last.pt", model, optimizer, epoch, best_recall, args)
         if improved:
-            save_checkpoint(args.output_dir / "best.pt", model, optimizer, scaler, epoch, best_recall, args)
+            save_checkpoint(args.output_dir / "best.pt", model, optimizer, epoch, best_recall, args)
         write_json(
             history_path,
             build_history_payload(model, current_loss, current_mining, history, best_epoch, best_recall, args),

@@ -36,21 +36,25 @@ def coordinates_from_paths(paths):
 
 
 def benchmark_sets(data_root):
+    """Return each benchmark's name, Haversine setting, gallery, and query sets."""
     root = Path(data_root)
     svox_root = root / "svox/images/test"
     return [
         (
             "SF-XS",
+            True,
             root / "sf_xs/test/database",
             [("test", root / "sf_xs/test/queries")],
         ),
         (
             "Tokyo-XS",
+            True,
             root / "tokyo_xs/test/database",
             [("test", root / "tokyo_xs/test/queries")],
         ),
         (
             "SVOX",
+            False,
             svox_root / "gallery",
             [
                 ("snow", svox_root / "queries_snow"),

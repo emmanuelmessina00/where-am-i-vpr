@@ -10,7 +10,7 @@ from sklearn.neighbors import NearestNeighbors
 from torch.utils.data import DataLoader
 
 from datasets.test_dataset import PathDataset, coordinates_from_paths
-from datasets.train_dataset import latlon_from_gsv_path
+from datasets.train_dataset import latlon_from_path
 from datasets.transforms import make_transform
 from models import ResNetDescriptor
 
@@ -105,7 +105,7 @@ def split_places(places, val_fraction, seed, exclusion_meters=0.0):
     if exclusion_meters > 0:
         radians = {
             place_id: np.deg2rad(
-                [latlon_from_gsv_path(path) for path in places[place_id]]
+                [latlon_from_path(path) for path in places[place_id]]
             )
             for place_id in all_ids
         }
@@ -498,14 +498,14 @@ def recall_at_n(
     query_paths,
     threshold,
     *,
+    use_haversine,
     device=None,
-    use_haversine=False,
 ):
-    """Rank by visual similarity using UTM test or Haversine GSV-XS positives."""
+    """Rank by visual similarity using Haversine or Euclidean UTM positives."""
     if use_haversine:
         metric = TRAINING_GEOGRAPHIC_METRIC
-        database_coordinates = np.deg2rad([latlon_from_gsv_path(path) for path in database_paths])
-        query_coordinates = np.deg2rad([latlon_from_gsv_path(path) for path in query_paths])
+        database_coordinates = np.deg2rad([latlon_from_path(path) for path in database_paths])
+        query_coordinates = np.deg2rad([latlon_from_path(path) for path in query_paths])
         radius = threshold / EARTH_RADIUS_METERS
     else:
         metric = "euclidean"

@@ -11,7 +11,7 @@ from utils import extract_descriptors, recall_at_n, RECALL_VALUES, seed_everythi
 # Evaluate all test benchmarks (SF-XS, Tokyo-XS, SVOX).
 def evaluate_benchmarks(model, data_root, device, args):
     results = {}
-    for dataset_name, database_folder, query_sets in benchmark_sets(data_root):
+    for dataset_name, use_haversine, database_folder, query_sets in benchmark_sets(data_root):
         database_paths = sorted(
             path
             for path in database_folder.rglob("*")
@@ -38,6 +38,7 @@ def evaluate_benchmarks(model, data_root, device, args):
                 database_paths,
                 query_paths,
                 args.positive_dist_threshold,
+                use_haversine=use_haversine,
             )
             results[dataset_name][subset_name] = metrics
             print(f"{dataset_name} / {subset_name}: {metrics}")

@@ -69,8 +69,7 @@ places with an image within 25 m of a training image (`--split-exclusion-meters`
 are moved to training, so validation is also geographically separate from training.
 The geographic split, training pair selection (including negative filtering),
 and GSV-XS validation use Haversine distance on the latitude and longitude in
-the image filenames. External test benchmarks (SF-XS, Tokyo-XS, SVOX) still use
-Euclidean distance on UTM easting/northing coordinates.
+the image filenames.
 
 The launchers in `bash/` default to `artifacts/haversine_*` to keep these runs
 separate from older runs. An explicit `output-dir` argument overrides the default.
@@ -445,8 +444,12 @@ python main.py --mode evaluate \
 ```
 
 Evaluation retrieves the top 20 descriptors by cosine similarity and considers
-database images within 25 m positive. The reports include Recall@1, Recall@5,
-Recall@10, Recall@20, output dimensionality and the number of queries.
+database images within 25 m positive. SF-XS and Tokyo-XS use Haversine distance
+on the latitude and longitude in the filenames. SVOX uses Euclidean distance
+on UTM easting/northing because its filenames do not include latitude and
+longitude. Recall values for SF-XS and Tokyo-XS can differ from earlier results
+that used UTM positives. The reports include Recall@1, Recall@5, Recall@10,
+Recall@20, output dimensionality and the number of queries.
 
 Results are saved as:
 

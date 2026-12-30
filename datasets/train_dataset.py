@@ -26,15 +26,15 @@ def group_gsv_images(train_dir, min_images_per_place):
     }
 
 
-def latlon_from_gsv_path(path):
-    """Read latitude and longitude in degrees from a GSV-XS filename."""
+def latlon_from_path(path):
+    """Read latitude and longitude in degrees from an annotated image filename."""
     fields = Path(path).name.split("@")
     try:
         latitude, longitude = float(fields[5]), float(fields[6])
     except (IndexError, ValueError) as exc:
-        raise ValueError(f"Cannot read latitude and longitude from GSV-XS filename: {path}") from exc
+        raise ValueError(f"Cannot read latitude and longitude from filename: {path}") from exc
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
-        raise ValueError(f"Invalid latitude or longitude in GSV-XS filename: {path}")
+        raise ValueError(f"Invalid latitude or longitude in filename: {path}")
     return latitude, longitude
 
 
@@ -67,7 +67,7 @@ class PlaceDataset(Dataset):
         labels = torch.full((self.images_per_place,), index, dtype=torch.long)
         if self.include_coordinates:
             coordinates = torch.tensor(
-                [latlon_from_gsv_path(path) for path in paths],
+                [latlon_from_path(path) for path in paths],
                 dtype=torch.float64,
             )
             return torch.stack(images), labels, coordinates

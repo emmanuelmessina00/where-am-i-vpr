@@ -10,7 +10,7 @@ def parse_args(argv=None):
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--mode", choices=("evaluate", "train", "validate-frozen"), required=True
+        "--mode", choices=("evaluate", "train", "validate-frozen", "pca"), required=True
     )
     parser.add_argument("--backbone", choices=("resnet18",), default="resnet18")
     parser.add_argument(
@@ -27,7 +27,11 @@ def parse_args(argv=None):
     )
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
-    parser.add_argument("--split", type=Path, help="training split.json to reuse with --mode validate-frozen")
+    parser.add_argument(
+        "--split",
+        type=Path,
+        help="training split.json to reuse with --mode validate-frozen or --mode pca",
+    )
     parser.add_argument(
         "--checkpoint",
         type=Path,
@@ -120,6 +124,31 @@ def parse_args(argv=None):
         help="record per-epoch negative selection and loss diagnostics",
     )
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--pca-dims",
+        type=int,
+        nargs="+",
+        default=[4096, 2048, 1024, 512, 256, 128, 64, 32],
+        help="target descriptor dimensions for PCA/Whitening (filtered to < orig_dim)",
+    )
+    parser.add_argument(
+        "--pca-eps",
+        type=float,
+        default=1e-6,
+        help="epsilon for numerical stability in whitening",
+    )
+    parser.add_argument(
+        "--pca-num-pairs",
+        type=int,
+        default=50000,
+        help="number of positive and negative pairs sampled for LearnedWhitening",
+    )
+    parser.add_argument(
+        "--pca-max-train-images",
+        type=int,
+        default=None,
+        help="optional cap on GSV-XS training images used to fit PCA/Whitening (sampled by whole places)",
+    )
     args = parser.parse_args(argv)
     if args.backbone_cut == "conv5" and args.mode != "validate-frozen":
         parser.error("--backbone-cut conv5 is only supported with --mode validate-frozen")

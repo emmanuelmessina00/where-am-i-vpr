@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "gdown>=5.2",
+    "matplotlib>=3.7",
     "numpy>=1.24",
     "optuna>=4,<5",
     "Pillow>=9.5",
@@ -26,4 +27,4 @@ py-modules = ["download_datasets", "evaluation", "main", "parser", "training", "
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["datasets*", "models*"]
+include = ["datasets*", "extension_pca*", "models*"]

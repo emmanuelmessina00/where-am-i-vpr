@@ -6,6 +6,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import json
+import random
 import numpy as np
 import torch
 
@@ -81,6 +82,16 @@ def _load_training_split_paths(all_places, split_path, max_train_images=None, se
 
     return train_paths, train_place_ids, used_places
 
+def _load_validation_pairs(all_places, split_path):
+    split_data = json.loads(split_path.read_text(encoding="utf-8"))
+    rng = random.Random(split_data["seed"])
+    gallery_paths, query_paths = [], []
+    for place_id in split_data["validation_place_ids"]:
+        reference, query = rng.sample(all_places[place_id], 2)
+        gallery_paths.append(reference)
+        query_paths.append(query)
+    return gallery_paths, query_paths
+
 def run_pca(argv=None):
     args = parse_args(argv)
     if not args.checkpoint:
@@ -123,15 +134,22 @@ def run_pca(argv=None):
         orig_dim = X_train.shape[1]
         dims = [d for d in args.pca_dims if d < orig_dim]
 
-        print(f"[{name}] Extracting benchmark descriptors (orig_dim={orig_dim})...", flush=True)
+        print(f"[{name}] Extracting {args.pca_eval} descriptors (orig_dim={orig_dim})...", flush=True)
+        if args.pca_eval == "validation":
+            gallery_paths, query_paths = _load_validation_pairs(all_places, split_path)
+            eval_sets = [("GSV-XS", True, gallery_paths, [("validation", query_paths)])]
+        else:
+            eval_sets = [
+                (ds, use_haversine, _list_images(db_folder),
+                 [(sub, _list_images(q_folder)) for sub, q_folder in query_sets])
+                for ds, use_haversine, db_folder, query_sets in benchmark_sets(args.data_root)
+            ]
         eval_data = {}
-        for dataset_name, use_haversine, db_folder, query_sets in benchmark_sets(args.data_root):
-            db_paths = _list_images(db_folder)
+        for dataset_name, use_haversine, db_paths, query_sets in eval_sets:
             db_desc = extract_descriptors(
                 model, db_paths, device, args.eval_batch_size, args.num_workers
             )
-            for subset_name, q_folder in query_sets:
-                q_paths = _list_images(q_folder)
+            for subset_name, q_paths in query_sets:
                 q_desc = extract_descriptors(
                     model, q_paths, device, args.eval_batch_size, args.num_workers
                 )

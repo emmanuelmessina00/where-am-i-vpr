@@ -46,19 +46,22 @@ class PCAWhitening(BaseDescriptorTransform):
         self.projection = (pca.components_.T * scale).astype(np.float32)
         return self
 
+def _pair_covariance(X, pairs, chunk_size=4096):
+    cov = np.zeros((X.shape[1], X.shape[1]), dtype=X.dtype)
+    for start in range(0, len(pairs), chunk_size):
+        chunk = pairs[start : start + chunk_size]
+        diffs = X[chunk[:, 0]] - X[chunk[:, 1]]
+        cov += diffs.T @ diffs
+    return (1/len(pairs)) * cov
+
 class LearnedWhitening(BaseDescriptorTransform):
     def __init__(self, max_dim=None, eps=1e-6):
         super().__init__(max_dim=max_dim, eps=eps)
 
     def fit(self,X,pos_pairs,neg_pairs):
         self.mean=np.mean(X,axis=0).astype(np.float32)
-        P=len(pos_pairs)
-        N=len(neg_pairs)
-        pos_diffs = X[pos_pairs[:, 0]] - X[pos_pairs[:, 1]]  # shape (|P|, D)
-        neg_diffs = X[neg_pairs[:, 0]] - X[neg_pairs[:, 1]]  # shape (|N|, D)
-
-        Cs=(1/P) * (pos_diffs.T @ pos_diffs)
-        Cd=(1/N) * (neg_diffs.T @ neg_diffs)
+        Cs=_pair_covariance(X, pos_pairs)
+        Cd=_pair_covariance(X, neg_pairs)
 
         eigvals_s, eigvecs_s = np.linalg.eigh(Cs)
         inv_sqrt_vals = 1.0 / np.sqrt(np.maximum(eigvals_s, 0.0) + self.eps)

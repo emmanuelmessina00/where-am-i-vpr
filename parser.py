@@ -149,6 +149,12 @@ def parse_args(argv=None):
         default=None,
         help="optional cap on GSV-XS training images used to fit PCA/Whitening (sampled by whole places)",
     )
+    parser.add_argument(
+        "--pca-eval",
+        choices=("test", "validation"),
+        default="test",
+        help="score the test benchmarks, or only the validation places in split.json (test sets are not loaded)",
+    )
     args = parser.parse_args(argv)
     if args.backbone_cut == "conv5" and args.mode != "validate-frozen":
         parser.error("--backbone-cut conv5 is only supported with --mode validate-frozen")

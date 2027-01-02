@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,10 +9,13 @@ import numpy as np
 import torch
 from matplotlib import pyplot as plt
 
+from evaluation import validation_recall
 from extension_pca.run_pca import _load_training_split_paths, _sample_pairs, run_pca
-from extension_pca.transforms import LearnedWhitening, PCA, PCAWhitening
+from extension_pca.transforms import _pair_covariance, LearnedWhitening, PCA, PCAWhitening
+from datasets.train_dataset import group_gsv_images
 from models.resnet import ResNetDescriptor
 from utils import (
+    RECALL_VALUES,
     compute_storage_stats,
     l2_normalization,
     load_model_from_checkpoint,
@@ -137,8 +141,75 @@ class ExtensionPCATransformTests(unittest.TestCase):
         self.assertEqual(proj.dtype, np.float32)
         np.testing.assert_allclose(np.linalg.norm(proj, axis=1), 1.0, atol=1e-5)
 
+    def test_pair_covariance_matches_unchunked_result(self):
+        for pairs in (self.pos_pairs, self.neg_pairs):
+            diffs = self.X[pairs[:, 0]] - self.X[pairs[:, 1]]
+            expected = (1 / len(pairs)) * (diffs.T @ diffs)
+            for chunk_size in (1, 64, 400, 4096):
+                cov = _pair_covariance(self.X, pairs, chunk_size)
+                self.assertEqual(cov.dtype, expected.dtype)
+                np.testing.assert_allclose(cov, expected, rtol=1e-4, atol=1e-5)
+
 
 class ExtensionPCARunnerTests(unittest.TestCase):
+    def test_validation_eval_matches_validation_recall_and_never_loads_test_sets(self):
+        plt.switch_backend("Agg")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            train_dir, out_dir = root / "train", root / "out"
+            train_dir.mkdir()
+            pids = [f"p{n:02d}" for n in range(40)]
+            for n, pid in enumerate(pids):
+                for i in range(4):
+                    (train_dir / f"{i}@0@0@0@0@{45 + n * 0.001:.5f}@7.00000@{pid}@.jpg").touch()
+            split_path = root / "split.json"
+            split_path.write_text(json.dumps({
+                "seed": 7, "training_place_ids": pids[:10], "validation_place_ids": pids[10:],
+            }))
+
+            calls = []
+
+            def fake_extract(model, paths, device, batch_size, num_workers):
+                calls.append(list(paths))
+                feats = []
+                for path in paths:
+                    fields = path.name.split("@")
+                    place = np.random.default_rng(int(fields[-2][1:])).normal(size=16)
+                    noise = np.random.default_rng([int(fields[-2][1:]), int(fields[0])]).normal(size=16)
+                    feats.append(place + noise)
+                return l2_normalization(np.asarray(feats))
+
+            with (
+                patch("extension_pca.run_pca.load_model_from_checkpoint", return_value=object()),
+                patch("extension_pca.run_pca.extract_descriptors", side_effect=fake_extract),
+                patch("evaluation.extract_descriptors", side_effect=fake_extract),
+                patch("extension_pca.run_pca.benchmark_sets") as benchmarks,
+            ):
+                run_pca([
+                    "--mode", "pca",
+                    "--pca-eval", "validation",
+                    "--train-dir", str(train_dir),
+                    "--data-root", str(root / "missing"),
+                    "--checkpoint", str(root / "model_run" / "best.pt"),
+                    "--split", str(split_path),
+                    "--output-dir", str(out_dir),
+                    "--pca-dims", "8",
+                    "--pca-num-pairs", "200",
+                ])
+                benchmarks.assert_not_called()
+                _, gallery, queries = calls
+                expected = validation_recall(
+                    object(), group_gsv_images(train_dir, 2), pids[10:], torch.device("cpu"),
+                    Namespace(seed=7, eval_batch_size=1, num_workers=0, positive_dist_threshold=25.0),
+                )
+
+            self.assertEqual(calls[3:], [gallery, queries])
+            runs = json.loads((out_dir / "results_pca.json").read_text())["model_run"]["runs"]
+            self.assertEqual({(r["dataset"], r["subset"]) for r in runs}, {("GSV-XS", "validation")})
+            self.assertEqual(len(runs), 4)
+            self.assertEqual([runs[0][f"R@{k}"] for k in RECALL_VALUES], expected)
+            self.assertTrue(0 < expected[0] < 100)
+
     def test_run_pca_uses_training_split_only_and_writes_artifacts(self):
         plt.switch_backend("Agg")
         rng = np.random.default_rng(7)
